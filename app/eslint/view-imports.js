@@ -9,7 +9,9 @@ const TEST_PACKAGES = new Set(['vitest', '@testing-library/svelte', '@tauri-apps
 /**
  * Svelte's public entry points for code in the browser. Not svelte/internal
  * (private), svelte/compiler or svelte/server, which have no place in a
- * webview. A test compares this list with the exports of the installed Svelte.
+ * webview, and not svelte/renderer (Svelte 5.59), which renders components
+ * into non-DOM targets: a view renders into the shell's DOM. A test compares
+ * this list with the exports of the installed Svelte.
  */
 export const SVELTE_ENTRIES = new Set([
   'svelte',
@@ -58,7 +60,8 @@ const BINDING = /^\$bindings(\/[A-Za-z0-9_-]+)+$/;
 
 const ALLOWED =
   'relative paths inside its own tools/<id>/ui/ folder, svelte and its browser subpaths ' +
-  '(not svelte/internal, svelte/compiler or svelte/server), $lib/view-kit and $bindings/<name>';
+  '(not svelte/internal, svelte/compiler, svelte/server or svelte/renderer), $lib/view-kit and ' +
+  '$bindings/<name>';
 const ALLOWED_IN_TESTS =
   `${ALLOWED}; its *.test.ts and *.spec.ts files also vitest, ` +
   '@testing-library/svelte and @tauri-apps/api/mocks';

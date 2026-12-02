@@ -184,6 +184,7 @@ tester.run('view-imports', rule, {
     notAllowed("import 'svelte/internal/flags/legacy';"),
     notAllowed("import { compile } from 'svelte/compiler';"),
     notAllowed("import { render } from 'svelte/server';"),
+    notAllowed("import type { Renderer } from 'svelte/renderer';"),
     notAllowed("import pkg from 'svelte/package.json';"),
     notAllowed("import x from 'svelte/store/x';"),
     notAllowed("import x from 'svelte/../x';"),
@@ -374,8 +375,8 @@ tester.run('view-imports', rule, {
           message:
             "'$lib/i18n' is not allowed here. A custom view imports only relative paths inside " +
             'its own tools/<id>/ui/ folder, svelte and its browser subpaths (not ' +
-            'svelte/internal, svelte/compiler or svelte/server), $lib/view-kit and ' +
-            '$bindings/<name>. See docs/architecture.md §4.',
+            'svelte/internal, svelte/compiler, svelte/server or svelte/renderer), ' +
+            '$lib/view-kit and $bindings/<name>. See docs/architecture.md §4.',
         },
       ],
     },
@@ -387,7 +388,7 @@ tester.run('view-imports', rule, {
           message:
             "'jsdom' is not allowed here. A custom view imports only relative paths inside its " +
             'own tools/<id>/ui/ folder, svelte and its browser subpaths (not svelte/internal, ' +
-            'svelte/compiler or svelte/server), $lib/view-kit and ' +
+            'svelte/compiler, svelte/server or svelte/renderer), $lib/view-kit and ' +
             '$bindings/<name>; its *.test.ts and *.spec.ts files also vitest, ' +
             '@testing-library/svelte and @tauri-apps/api/mocks. See docs/architecture.md §4.',
         },
@@ -403,7 +404,7 @@ describe('the svelte entry points', () => {
     const pkg = createRequire(import.meta.url)('svelte/package.json') as {
       exports: Record<string, unknown>;
     };
-    const refused = /^\.\/(package\.json|compiler|server|internal)(\/|$)/;
+    const refused = /^\.\/(package\.json|compiler|server|internal|renderer)(\/|$)/;
     const browser = Object.keys(pkg.exports)
       .filter((key) => !refused.test(key))
       .map((key) => `svelte${key.slice(1)}`);
