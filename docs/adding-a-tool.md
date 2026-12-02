@@ -235,7 +235,7 @@ Each `OptionSpec` becomes one key of the input object:
 
 The shell loads `tools/<id>/ui/View.svelte` and passes it `ViewProps` from `$lib/view-kit`. A view may import only (architecture §4):
 - its own files, through relative paths that stay inside `tools/<id>/ui/`;
-- `svelte` and its browser subpaths, but not `svelte/internal`, `svelte/compiler` or `svelte/server`;
+- `svelte` and its browser subpaths, but not `svelte/internal`, `svelte/compiler`, `svelte/server` or `svelte/renderer`;
 - `$lib/view-kit`, the shell's API for views: `t`, `runTool`, `copyText`, `CopyButton`, `ToolIcon`, `OUTPUT_ATTRIBUTE` and their types;
 - generated types from `$bindings/<name>`.
 
