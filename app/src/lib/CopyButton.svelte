@@ -33,6 +33,11 @@
       'Copy failed',
     )}{:else}{label}{/if}
 </button>
+<!-- Announces the result: a button with `name` keeps that name, so its visible text isn't read. -->
 <span class="sr-only" aria-live="polite"
-  >{state === 'copied' ? t('shell.copied', 'Copied') : ''}</span
+  >{state === 'copied'
+    ? t('shell.copied', 'Copied')
+    : state === 'failed'
+      ? t('shell.copy_failed', 'Copy failed')
+      : ''}</span
 >

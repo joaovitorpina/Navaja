@@ -20,6 +20,14 @@ export const EDITOR_MAX_BYTES = 10 * 2 ** 20;
 /** How many characters of a text over EDITOR_MAX_BYTES a preview shows (TextPreview.svelte). */
 export const PREVIEW_CHARS = 4000;
 
+/**
+ * A Binary output (generic/OutputView.svelte) shows hex longer than this as a
+ * preview. Its box holds one unbroken string, which WebKitGTK took about
+ * 0.8 ms per KiB to lay out (#58: 0.2 s at 256 KiB, 3.5 s at 4 MiB), and
+ * splitting it into lines only made that about 3 times faster.
+ */
+export const BINARY_WHOLE_MAX_CHARS = 256 * 1024;
+
 /** `language`: up to 1 MiB; `plain`: up to 10 MiB; `outside`: kept out of the editor. */
 export type Band = 'language' | 'plain' | 'outside';
 
