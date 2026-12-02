@@ -335,7 +335,8 @@ cargo xtask licenses                 # npm licences vs deny.toml's allowlist + j
 cargo xtask icons                    # after a brand SVG changes: regenerate app/src-tauri/icons/ from assets/brand/, then commit it
 bash scripts/check-fixture-secrets.sh  # gitleaks over tracked fixtures and snapshots (needs gitleaks on PATH)
 pnpm check && pnpm lint && pnpm test # svelte-check, ESLint+Prettier, Vitest+axe
-pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json && pnpm e2e
+# VITE_NAVAJA_E2E=1 gives raw-ipc.e2e.ts the page's IPC client (app/src/main.ts)
+VITE_NAVAJA_E2E=1 pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json && pnpm e2e
 # Linux, as CI runs it after the same build: the end-to-end suite under the strace network guard
 WEBKIT_DISABLE_DMABUF_RENDERER=1 dbus-run-session -- xvfb-run -a bash app/e2e/strace-guard.sh
 # A Linux cloud session (Ubuntu 24.04, e.g. Claude Code on the web): packages, toolchains and the end-to-end build,

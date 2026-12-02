@@ -234,9 +234,13 @@ jobs:
       - name: Build the app (front end embedded, no bundle)
         run: pnpm tauri build --debug --no-bundle
 
-      # The same app plus WebdriverIO's test-only plugins (feature `e2e`).
+      # The same app plus WebdriverIO's test-only plugins (feature `e2e`), the
+      # echo tool, and a front end that hands raw-ipc.e2e.ts the IPC client
+      # (VITE_NAVAJA_E2E, app/src/main.ts).
       - name: Build the app for end-to-end tests
         shell: bash
+        env:
+          VITE_NAVAJA_E2E: '1'
         run: pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json
 
       # Navaja needs macOS 14 (the dead proxy, docs/architecture.md §5), so

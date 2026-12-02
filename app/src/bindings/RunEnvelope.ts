@@ -3,6 +3,7 @@ import type { ToolError } from "./ToolError";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
- * The body of a `run_tool` response, sent as raw JSON bytes.
+ * The body of a `run_tool` response, sent as raw JSON bytes, with any
+ * output text over 1 MiB as a raw tail after it (`raw_ipc`).
  */
 export type RunEnvelope = { "ok": JsonValue } | { "err": ToolError };

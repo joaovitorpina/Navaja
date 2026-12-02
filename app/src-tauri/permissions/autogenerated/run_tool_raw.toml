@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-tool-raw"
+description = "Enables the run_tool_raw command without any pre-configured scope."
+commands.allow = ["run_tool_raw"]
+
+[[permission]]
+identifier = "deny-run-tool-raw"
+description = "Denies the run_tool_raw command without any pre-configured scope."
+commands.deny = ["run_tool_raw"]

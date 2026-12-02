@@ -9,6 +9,7 @@
     "allow-list-tools",
     "allow-search",
     "allow-run-tool",
+    "allow-run-tool-raw",
     "allow-cancel-run",
     "allow-copy-text",
     "allow-settings-get",
