@@ -113,10 +113,12 @@ tester.run('view-imports', rule, {
       filename: VIEW,
       languageOptions: svelte,
     },
-    // A view's tests may also import the three test packages.
+    // A view's tests may also import the three test packages and the axe helper.
     { code: "import { expect, it, vi } from 'vitest';", filename: TEST },
     { code: "import { render } from '@testing-library/svelte';", filename: TEST },
     { code: "import { mockIPC } from '@tauri-apps/api/mocks';", filename: SPEC },
+    { code: "import { expectNoAxeViolations } from '$lib/view-kit/testing';", filename: TEST },
+    { code: "import { expectNoAxeViolations } from '$lib/view-kit/testing';", filename: SPEC },
     { code: "import View from './View.svelte';", filename: TEST },
     // Vitest's calls that take a specifier, with allowed ones.
     { code: "vi.mock('./label', () => ({ label: 'x' }));", filename: TEST },
@@ -177,6 +179,11 @@ tester.run('view-imports', rule, {
     notAllowed("import { mockIPC } from '@tauri-apps/api/mocks';"),
     notAllowed("import { it } from 'vitest';"),
     notAllowed("import { render } from '@testing-library/svelte';"),
+    notAllowed("import { expectNoAxeViolations } from '$lib/view-kit/testing';"),
+    {
+      ...view("  import { expectNoAxeViolations } from '$lib/view-kit/testing';"),
+      errors: [{ messageId: 'notAllowed' }],
+    },
     notAllowed("import View from '@tools/other/ui/View.svelte';"),
     // svelte/internal and anything under it, and Svelte's non-browser entries.
     notAllowed("import * as internal from 'svelte/internal';"),
@@ -303,8 +310,11 @@ tester.run('view-imports', rule, {
       ...view("  const views = import.meta.glob('../*/ui/View.svelte');"),
       errors: [{ messageId: 'glob' }],
     },
-    // Tests get the three test packages, nothing more.
+    // Tests get the three test packages and the axe helper, nothing more.
     notAllowed("import { invoke } from '@tauri-apps/api/core';", TEST),
+    notAllowed("import axe from 'axe-core';", TEST),
+    notAllowed("import { expectNoAxeViolations } from '$lib/test/axe';", SPEC),
+    notAllowed("import { expectNoAxeViolations } from '$lib/view-kit/testing';", ui('helpers.ts')),
     notAllowed("import * as api from '@tauri-apps/api';", SPEC),
     notAllowed("import matchers from '@testing-library/svelte/vitest';", TEST),
     notAllowed("import { it } from 'vitest';", ui('View.test.js')),
@@ -390,7 +400,8 @@ tester.run('view-imports', rule, {
             'own tools/<id>/ui/ folder, svelte and its browser subpaths (not svelte/internal, ' +
             'svelte/compiler, svelte/server or svelte/renderer), $lib/view-kit and ' +
             '$bindings/<name>; its *.test.ts and *.spec.ts files also vitest, ' +
-            '@testing-library/svelte and @tauri-apps/api/mocks. See docs/architecture.md §4.',
+            '@testing-library/svelte, @tauri-apps/api/mocks and $lib/view-kit/testing. ' +
+            'See docs/architecture.md §4.',
         },
       ],
     },

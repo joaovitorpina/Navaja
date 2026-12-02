@@ -154,7 +154,8 @@ register_tools! {
       - the rule lists these subpaths, and a test fails when a Svelte update adds one, so each new one gets a decision;
     - `$lib/view-kit`, exactly;
     - `$bindings/<name>` and `$bindings/<dir>/<name>`, with no `.` or `..` segments.
-  - **Tests:** a view's `*.test.ts` and `*.spec.ts` files may also import `vitest`, `@testing-library/svelte` and `@tauri-apps/api/mocks`, and nothing else.
+  - **Tests:** a view's `*.test.ts` and `*.spec.ts` files may also import `vitest`, `@testing-library/svelte`, `@tauri-apps/api/mocks` and `$lib/view-kit/testing`, and nothing else.
+    - `$lib/view-kit/testing` holds the shell's test helpers: `expectNoAxeViolations()` runs axe on the rendered page and fails on any violation (§6, Tests). It is refused in a view's other files, so it never reaches a build, and a view's test needs no `axe-core` import of its own.
     - So that the check sees each of Vitest's calls that take a module (see Forms checked), a test imports `vi` and `vitest` by name and under those names (`import { vi } from 'vitest'`): no `* as`, renaming, re-export or `import('vitest')`. It uses them only as `vi.<name>` and calls those six directly: no destructuring them, no `.call`, and no passing `vi` around.
     - The check reads the code as written. A test runs in Node, so one set on evading it could still reach another module, for example through the `vi` that `vi.resetModules()` returns, `eval` or Node's own APIs. Review covers that.
   - **Files:** a view folder holds only the scripts ESLint lints, with the extensions `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.svelte`, and the assets `.css`, `.svg`, `.json`, `.png` and `.webp`. Extensions are lower case, and the folder has no `node_modules` folder. Nothing under `tools/` is a symbolic link, a submodule, a `package.json` or a `tsconfig.json`, and no path differs from `tools/` or `tools/<id>/ui/` only in case.
@@ -325,9 +326,9 @@ Rust never runs a destructive action from argv.
 - **Accessibility:** landmarks, F6 to cycle panes (cut from M2a; roadmap M3, item 3), Esc, a live region, and real tables with `aria-sort`.
 - **Lint:** `pnpm lint` checks which files `tools/` holds (§4), then runs ESLint (the recommended JavaScript, TypeScript and Svelte rules, plus the custom-view allowlist from §4) and Prettier over `app/` and `tools/*/ui/`. `pnpm format` applies Prettier.
 - **Tests:** Vitest with `mockIPC` and axe, and WebdriverIO end-to-end tests on all three OSes **(S2.6)**.
+  - axe runs in Vitest through `expectNoAxeViolations()` (`app/src/test/axe.ts`, which views reach as `$lib/view-kit/testing`). The shell's tests run it on each page (`App.test.ts`, with `{ page: true }`, so content outside a landmark fails too), and a view's tests on the view, where landmarks are left to the shell. jsdom has no layout or computed colours, so the colour-contrast rule is off and contrast stays with a person.
   - The end-to-end tests drive the real debug app through its embedded WebDriver server (§5). On Linux they run under the strace network guard (roadmap §2).
   - Their last spec enters a canary into every text field through WebDriver, quits the app, and then runs `app/e2e/data-folder-check.mjs`, which searches the build's data folders for it (roadmap §2).
-  - axe is not wired in yet. It joins Vitest in M3 (roadmap M3, item 3).
 
 ## 7. Port inspector (`navaja-ports`, `navaja-docker`, `tools/ports`)
 

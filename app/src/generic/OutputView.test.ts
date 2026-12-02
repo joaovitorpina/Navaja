@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyValueRow } from '$bindings/KeyValueRow';
 import type { OutputSpec } from '$bindings/OutputSpec';
 import { routeOutputCopies } from '$lib/copy';
+import { expectNoAxeViolations } from '../test/axe';
 import { mockApp } from '../test/fixtures';
 import OutputView from './OutputView.svelte';
 
@@ -34,12 +35,14 @@ describe('OutputView', () => {
     mockApp({});
     const view = render(OutputView, { toolId: 'jwt', spec: keyValue, value: secretRow('first') });
     expect(screen.queryByText('first')).toBeNull();
+    await expectNoAxeViolations();
     // Unselectable, so secrets never reach the X11/Wayland primary selection.
     expect(screen.getByLabelText('Hidden value').parentElement?.classList).toContain('select-none');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Reveal' }));
     expect(screen.getByText('first')).toBeTruthy();
     expect(screen.getByText('first').classList).toContain('select-none');
+    await expectNoAxeViolations();
 
     await view.rerender({ value: secretRow('second') });
     expect(screen.queryByText('second')).toBeNull();
@@ -59,6 +62,7 @@ describe('OutputView', () => {
   it('routes a native copy of the output through copy_text', async () => {
     const calls = mockApp({});
     render(OutputView, { toolId: 'uuid', spec: text, value: 'abc-123' });
+    await expectNoAxeViolations();
 
     const output = screen.getByText('abc-123');
     select(output);

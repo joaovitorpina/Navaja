@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import type { ToolMeta } from '$bindings/ToolMeta';
 import App from './App.svelte';
 import { router } from './lib/router.svelte';
-import { catalog, mockApp } from './test/fixtures';
+import { expectNoAxeViolations } from './test/axe';
+import { catalog, mockApp, uuidTool } from './test/fixtures';
 
 const countError = {
   err: {
@@ -422,5 +424,109 @@ describe('repository link, logs and quit', () => {
       'Navaja could not quit.',
     );
     expect(commandsCalled(calls, 'quit')).toEqual(['quit', 'quit']);
+  });
+});
+
+describe('axe', () => {
+  /** The catalog plus one tool whose UiSpec is `ui`. */
+  const withTool = (ui: ToolMeta['ui']) => ({
+    list_tools: () => ({
+      ...catalog,
+      tools: [...catalog.tools, { ...uuidTool, id: 'extra', name: 'Extra tool', ui }],
+    }),
+  });
+
+  it('finds nothing on Home', async () => {
+    mockApp({});
+    router.go({ kind: 'home' });
+    render(App);
+    await screen.findByRole('heading', { name: 'Navaja', level: 1 });
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on Settings', async () => {
+    mockApp({});
+    router.go({ kind: 'settings' });
+    render(App);
+    await screen.findByLabelText('Theme');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on About', async () => {
+    mockApp({});
+    router.go({ kind: 'about' });
+    render(App);
+    await screen.findByText('Version 0.0.0');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on a generator, its output and an error', async () => {
+    mockApp({ runResult: (i) => (i === 0 ? { ok: { uuids: 'A' } } : countError) });
+    router.go({ kind: 'tool', id: 'uuid' });
+    render(App);
+    await screen.findByText('A');
+    await expectNoAxeViolations(document.body, { page: true });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('alert');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the open palette', async () => {
+    mockApp({ search: () => [{ id: 'uuid', score: 0 }] });
+    router.go({ kind: 'home' });
+    render(App);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Search all tools' }));
+    await screen.findByRole('option');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the filtered sidebar', async () => {
+    mockApp({ search: () => [{ id: 'uuid', score: 0 }] });
+    router.go({ kind: 'home' });
+    render(App);
+    const filter = await screen.findByRole('searchbox', { name: 'Filter tools' });
+    await fireEvent.input(filter, { target: { value: 'uid' } });
+    await screen.findByRole('list', { name: 'Matching tools' });
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the elevated banner', async () => {
+    mockApp({ elevated: true });
+    router.go({ kind: 'home' });
+    render(App);
+    await screen.findByRole('status');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on the start failure', async () => {
+    mockApp({ commands: { list_tools: fails('registry unavailable') } });
+    render(App);
+    await screen.findByRole('alert');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing for an unknown tool', async () => {
+    mockApp({});
+    router.go({ kind: 'tool', id: 'nope' });
+    render(App);
+    await screen.findByText('No such tool.');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing when a custom view is missing from the build', async () => {
+    mockApp({ commands: withTool({ kind: 'custom', view: 'extra' }) });
+    router.go({ kind: 'tool', id: 'extra' });
+    render(App);
+    await screen.findByText('This tool’s view is missing from this build.');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing for a view this version does not support', async () => {
+    mockApp({ commands: withTool({ kind: 'unsupported' }) });
+    router.go({ kind: 'tool', id: 'extra' });
+    render(App);
+    await screen.findByText('This tool needs a newer version of Navaja.');
+    await expectNoAxeViolations(document.body, { page: true });
   });
 });
