@@ -114,6 +114,20 @@
         ]
       }
     ],
+    "run_tool_raw": [
+      {
+        "context": "local",
+        "windows": [
+          "main"
+        ],
+        "webviews": [],
+        "platforms": [
+          "linux",
+          "macOS",
+          "windows"
+        ]
+      }
+    ],
     "search": [
       {
         "context": "local",

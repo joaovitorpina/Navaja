@@ -7,6 +7,7 @@ fn main() {
         "list_tools",
         "search",
         "run_tool",
+        "run_tool_raw",
         "cancel_run",
         "copy_text",
         "settings_get",

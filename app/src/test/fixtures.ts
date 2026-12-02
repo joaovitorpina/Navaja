@@ -123,7 +123,8 @@ export function mockApp(options: {
         const query = String(args.query ?? '');
         return options.search ? options.search(query) : [];
       }
-      case 'run_tool': {
+      case 'run_tool':
+      case 'run_tool_raw': {
         const { runResult } = options;
         const envelope =
           typeof runResult === 'function' ? await runResult(runs++, args) : runResult;

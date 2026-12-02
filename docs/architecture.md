@@ -174,13 +174,14 @@ register_tools! {
 ## 5. App shell (crate `navaja`)
 
 **Commands.** Every command is declared in `AppManifest::commands` and granted individually.
-- **Threads:** commands that touch the OS or the disk (`run_tool`, `copy_text`, `settings_set`, `open_logs`, `open_url`) run off the main thread. The rest are cheap (in memory, or a few window calls) and run inline on the main thread.
+- **Threads:** commands that touch the OS or the disk (`run_tool`, `run_tool_raw`, `copy_text`, `settings_set`, `open_logs`, `open_url`) run off the main thread. The rest are cheap (in memory, or a few window calls) and run inline on the main thread.
 - **Panics:** `Registry::run`'s `catch_unwind` contains a tool panic, and `copy_text` wraps its clipboard call in its own.
 
 | Command | Notes |
 |---|---|
 | `list_tools`, `search` | |
 | `run_tool(tool, action, runId, input, progress)` | Runs under `spawn_blocking` and returns an `ipc::Response` envelope; progress travels over `ipc::Channel` |
+| `run_tool_raw(body)` | `run_tool` for an input with a text over 1 MiB: the request body is raw bytes (Raw IPC, below). Same checks, run path, log line, cancellation and answer |
 | `cancel_run`, `copy_text` | |
 | `settings_get`, `settings_set` | |
 | `app_info` | |
@@ -204,8 +205,15 @@ register_tools! {
 - **Disclosure:** `privacy.md` lists both hand-offs (roadmap M6, item 6). `SECURITY.md` does not count what the browser or file manager loads at the user's request as Navaja's traffic, even when that program is Navaja's child process.
 - **A failed hand-off** logs the error's kind and the OS error code (an HRESULT in hex), never the error's text, which can quote the URL or the path.
 
+**Raw IPC** ([ADR 0005](adr/0005-raw-ipc.md)). A top-level string of a run's input object, or of its `ok` output object, over 1 MiB of UTF-8 (`RAW_MIN_BYTES`, set once in `raw_ipc.rs` and once in `app/src/lib/ipc.ts`) crosses the IPC as raw bytes instead of JSON, in both directions. Smaller runs keep plain `run_tool` and a plain JSON answer. Both directions use one framing, a length-prefixed JSON head followed by the texts:
+- **Request** (`run_tool_raw`): `[u32 LE n][n bytes of JSON head][texts]`. The head is `{ tool, action, runId, progress, input, tail }`: the run's ids, the progress channel as the page serializes it (`__CHANNEL__:<id>`), the input without the texts, and `tail`, each text's key and UTF-8 length (`[[key, bytes], …]`) in the order its bytes follow. The ids and options travel in the head, not in request headers, which must be ASCII. Tauri's postMessage fallback sends the same bytes as a JSON array of numbers, which Rust also takes.
+- **Response** (`run_tool` and `run_tool_raw`): `[0x00][u32 LE n][n bytes of JSON head][texts]`, the head being `{ ok, tail }`, with `""` in place of each text in `ok`. A response with no such text stays plain JSON, which never starts with `0x00`. `decodeEnvelope` puts each text back with one `TextDecoder` call, so views get the same `RunResult` either way.
+- **On Windows** a 20 MB input still takes about 0.4 s even raw (S3.1): WebView2 moves a request body at about 50 MB/s. Text over 10 MB stays out of the editor and runs only on an explicit Run (§6), so the wait comes once per run.
+- **Lone surrogates:** the page encodes the texts with `TextEncoder`, which writes a lone surrogate as U+FFFD, as `editor/size.ts` counts it. Plain `run_tool` refuses one, since serde_json cannot read it.
+
 **Input limits.** Rust checks what the webview sends:
 - `run_tool` refuses malformed tool and action ids, and logs only ids the registry knows (`<unknown>` otherwise). It caps `input` at 64 MiB of string data (object keys included) and 1,000,000 JSON nodes, and returns `core.invalid_input` above that, without echoing the input. Tauri has already parsed the IPC body by then, so the cap bounds tool work, not IPC memory.
+- `run_tool_raw` refuses what `run_tool` refuses, in the same order and with the same answers: a malformed run id, then malformed tool and action ids, then texts over 64 MiB in all, then the whole input over the caps above. Texts that are not valid UTF-8 are a `core.invalid_input` ("The input is not valid UTF-8."). A body it cannot read (lengths that do not add up, a malformed head, a key twice or already in the input) is refused as `malformed run_tool_raw request`. No answer echoes the input. The texts over the cap are refused before any of them is decoded, but Tauri has already received the body by then.
 - Run ids are 1 to 64 ASCII letters, digits or `-`.
 - `search` reads at most 200 characters of the query.
 - `copy_text` refuses text over 64 MiB.
@@ -272,7 +280,7 @@ Rust never runs a destructive action from argv.
 - `updater` (M6);
 - `global-shortcut` (a stretch goal).
 
-**End-to-end builds** (`--features e2e --config src-tauri/e2e.conf.json`) also load `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver`. They never reach a release. `cargo xtask check` fails if the default features reach `e2e` or either plugin, directly or through other features, if a feature other than `e2e` names a plugin, or if a plugin stops being optional. It also fails if `e2e.conf.json` overrides anything other than the identifier and the capabilities, so the tests run the shipped CSP and keep `withGlobalTauri` off. Each run is kept apart from a Navaja the developer already uses:
+**End-to-end builds** (`--features e2e --config src-tauri/e2e.conf.json`) also load `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver`, and register one more tool, `e2e_echo` (`e2e_tools.rs`), which returns its text and lets `raw-ipc.e2e.ts` send 20 MiB each way. Their front end is built with `VITE_NAVAJA_E2E=1`, which hands that spec the page's IPC client (`window.__navajaE2E`, `app/src/main.ts`); Vite drops that code from every other build. They never reach a release. `cargo xtask check` fails if the default features reach `e2e` or either plugin, directly or through other features, if a feature other than `e2e` names a plugin, or if a plugin stops being optional. It also fails if `e2e.conf.json` overrides anything other than the identifier and the capabilities, so the tests run the shipped CSP and keep `withGlobalTauri` off. Each run is kept apart from a Navaja the developer already uses:
 - **Own identifier:** `io.github.joaovitorpina.Navaja.e2e`. An installed copy or a `pnpm tauri dev` instance holds a different single-instance lock and webview profile, so it cannot take over the test launch.
 - **Capability:** the overlay adds `wdio:default` and nothing else. There is still no `core:default`, so the app's own commands run under the same grants as in production.
 - **WebDriver server:** it listens on 127.0.0.1:4445 (or `TAURI_WEBDRIVER_PORT`) with no authentication, so the app starts it only when a test harness launched it: `@wdio/tauri-service` sets `WDIO_EMBEDDED_SERVER`, and any other harness sets `NAVAJA_E2E_WEBDRIVER`. An e2e binary started by hand (it shares `target/debug/navaja` with ordinary debug builds) opens no port. The harness fails fast when the port already accepts connections, instead of driving whatever holds it, such as an app left over from an aborted run.

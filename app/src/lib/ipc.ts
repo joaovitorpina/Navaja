@@ -8,6 +8,7 @@ import type { SearchHit } from '$bindings/SearchHit';
 import type { Settings } from '$bindings/Settings';
 import type { ToolError } from '$bindings/ToolError';
 import type { JsonValue } from '$bindings/serde_json/JsonValue';
+import { utf8Length } from '../editor/size';
 import { REPOSITORY_URL } from './links';
 
 export type ToolInput = Record<string, JsonValue>;
@@ -65,7 +66,22 @@ export const openUrl = (url: string): Promise<void> => invoke<void>('open_url', 
 /** Opens the repository's home page in the default browser. */
 export const openRepository = (): Promise<void> => openUrl(REPOSITORY_URL);
 
-/** Runs a tool action. Results of superseded runs should be ignored by the caller. */
+/**
+ * Strings over this many UTF-8 bytes cross the IPC as raw bytes, not JSON
+ * (ADR 0005): 1 MiB, the editor's language band. Below it both paths take
+ * 35 ms or less on every OS (S3.1). `RAW_MIN_BYTES` in
+ * app/src-tauri/src/raw_ipc.rs is the same size.
+ */
+export const RAW_MIN_BYTES = 2 ** 20;
+
+/** First byte of a response with a raw tail; a JSON envelope starts with `{`. */
+const TAIL_MARK = 0;
+
+/**
+ * Runs a tool action. Results of superseded runs should be ignored by the
+ * caller. An input with a top-level string over RAW_MIN_BYTES goes through
+ * `run_tool_raw`, the text as raw bytes; any other through `run_tool`.
+ */
 export function runTool(
   tool: string,
   action: string,
@@ -75,28 +91,74 @@ export function runTool(
   const runId = crypto.randomUUID();
   const progress = new Channel<Progress>();
   if (onProgress) progress.onmessage = onProgress;
-  const result = invoke<unknown>('run_tool', {
-    tool,
-    action,
-    runId,
-    input,
-    progress,
-  }).then(decodeEnvelope, (error: unknown) => ipcFailure(error));
+  const large = Object.keys(input).filter((key) => isLargeText(input[key]));
+  const call =
+    large.length === 0
+      ? invoke<unknown>('run_tool', { tool, action, runId, input, progress })
+      : invoke<unknown>(
+          'run_tool_raw',
+          encodeRawRequest({ tool, action, runId, progress }, input, large),
+        );
+  const result = call.then(decodeEnvelope, (error: unknown) => ipcFailure(error));
   return { runId, result, cancel: () => invoke<boolean>('cancel_run', { runId }) };
+}
+
+/** Over RAW_MIN_BYTES of UTF-8, counted only when its length leaves it in doubt. */
+function isLargeText(value: JsonValue | undefined): value is string {
+  if (typeof value !== 'string' || value.length * 3 <= RAW_MIN_BYTES) return false;
+  return value.length > RAW_MIN_BYTES || utf8Length(value) > RAW_MIN_BYTES;
+}
+
+/**
+ * A `run_tool_raw` body: `[u32 LE n][n bytes of JSON head][texts]`. The head
+ * holds the run's ids, its progress channel, the input without the texts at
+ * `keys`, and `tail`, each text's key and UTF-8 length in the order its
+ * bytes follow (raw_ipc.rs). A lone surrogate becomes U+FFFD, as TextEncoder
+ * writes it and as size.ts counts it.
+ */
+export function encodeRawRequest(
+  run: { tool: string; action: string; runId: string; progress: Channel<Progress> | string },
+  input: ToolInput,
+  keys: string[],
+): Uint8Array {
+  const encoder = new TextEncoder();
+  const rest: ToolInput = { ...input };
+  for (const key of keys) delete rest[key];
+  const texts = keys.map((key) => encoder.encode(input[key] as string));
+  const head = encoder.encode(
+    JSON.stringify({ ...run, input: rest, tail: keys.map((key, i) => [key, texts[i]?.length]) }),
+  );
+  const size = texts.reduce((sum, text) => sum + text.length, 4 + head.length);
+  const body = new Uint8Array(size);
+  new DataView(body.buffer).setUint32(0, head.length, true);
+  body.set(head, 4);
+  let at = 4 + head.length;
+  for (const text of texts) {
+    body.set(text, at);
+    at += text.length;
+  }
+  return body;
 }
 
 const MALFORMED = 'malformed run_tool response';
 
 /**
- * `run_tool` answers with raw JSON bytes: an ArrayBuffer, or an array of
- * numbers when Tauri falls back to postMessage IPC. Mocks may answer with
+ * `run_tool` and `run_tool_raw` answer with raw bytes: an ArrayBuffer, or an
+ * array of numbers when Tauri falls back to postMessage IPC. The bytes are
+ * the envelope as JSON, or, when an output text is over RAW_MIN_BYTES, a raw
+ * tail (`[0][u32 LE n][n bytes of JSON head][texts]`, raw_ipc.rs), whose texts
+ * go back in place, one TextDecoder call each. Mocks may answer with
  * objects. Anything else becomes a `core.ipc` error, never a silent failure.
  */
 export function decodeEnvelope(raw: unknown): RunResult {
   let envelope: unknown = raw;
   try {
-    if (Array.isArray(raw)) envelope = parseBytes(Uint8Array.from(raw as number[]));
-    else if (isBytes(raw)) envelope = parseBytes(raw);
+    const bytes = Array.isArray(raw)
+      ? Uint8Array.from(raw as number[])
+      : isBytes(raw)
+        ? toUint8Array(raw)
+        : undefined;
+    if (bytes) envelope = bytes[0] === TAIL_MARK ? parseTailed(bytes) : parseBytes(bytes);
   } catch {
     // Not the parser's message: it can quote part of the output.
     return ipcFailure(MALFORMED);
@@ -108,8 +170,47 @@ export function decodeEnvelope(raw: unknown): RunResult {
   return ipcFailure(MALFORMED);
 }
 
-function parseBytes(bytes: ArrayBuffer | ArrayBufferView): unknown {
+function parseBytes(bytes: Uint8Array): unknown {
   return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/** A response with a raw tail: throws on anything that does not add up. */
+function parseTailed(bytes: Uint8Array): { ok: Record<string, unknown> } {
+  if (bytes.length < 5) throw new Error(MALFORMED);
+  const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1, true);
+  let at = 5 + length;
+  if (at > bytes.length) throw new Error(MALFORMED);
+  const decoder = new TextDecoder();
+  const head: unknown = JSON.parse(decoder.decode(bytes.subarray(5, at)));
+  if (!isRecord(head) || !isRecord(head.ok) || !Array.isArray(head.tail)) {
+    throw new Error(MALFORMED);
+  }
+  const ok = head.ok;
+  for (const entry of head.tail as unknown[]) {
+    if (!Array.isArray(entry) || entry.length !== 2) throw new Error(MALFORMED);
+    const [key, size] = entry as [unknown, unknown];
+    if (
+      typeof key !== 'string' ||
+      key === '__proto__' ||
+      !Object.hasOwn(ok, key) ||
+      ok[key] !== ''
+    ) {
+      throw new Error(MALFORMED);
+    }
+    if (!Number.isSafeInteger(size) || (size as number) < 0) throw new Error(MALFORMED);
+    const end = at + (size as number);
+    if (end > bytes.length) throw new Error(MALFORMED);
+    ok[key] = decoder.decode(bytes.subarray(at, end));
+    at = end;
+  }
+  if (at !== bytes.length) throw new Error(MALFORMED);
+  return { ok };
+}
+
+function toUint8Array(raw: ArrayBuffer | ArrayBufferView): Uint8Array {
+  return ArrayBuffer.isView(raw)
+    ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+    : new Uint8Array(raw);
 }
 
 /** Realm-independent: buffers can come from another JS realm (iframes, test runners). */
