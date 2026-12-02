@@ -357,9 +357,11 @@ async function editor(mib: number, language: 'json' | 'plain', keys = 200, gap =
   await frame();
   const doc = textOf(Math.round(mib * MIB));
   const created = performance.now();
+  // The editor fills its 480 px host and scrolls itself, as the real one will.
+  const fill = EditorView.theme({ '&': { height: '100%' }, '.cm-scroller': { overflow: 'auto' } });
   view = new EditorView({
     doc,
-    extensions: language === 'json' ? [basicSetup, json()] : [basicSetup],
+    extensions: language === 'json' ? [basicSetup, fill, json()] : [basicSetup, fill],
     parent: host,
   });
   const firstFrame = (await frame()) - created;
@@ -391,6 +393,8 @@ async function editor(mib: number, language: 'json' | 'plain', keys = 200, gap =
     mib,
     language,
     keys,
+    line: view.state.doc.lineAt(view.state.selection.main.head).number,
+    lines: view.state.doc.lines,
     firstFrame: Math.round(firstFrame),
     keystroke: stats(toFrame),
     keystrokePainted: stats(toNextFrame),
