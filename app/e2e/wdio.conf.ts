@@ -27,6 +27,14 @@ export const binary = process.env.NAVAJA_E2E_BINARY ?? join(repo, 'target', 'deb
  */
 export const dataFolderRecord = join(repo, 'app', 'e2e', 'output', 'data-folder.json');
 
+/**
+ * The activation token the first launch carries, as a desktop launcher would
+ * pass one. With no Navaja running, a launch with a token starts as the
+ * primary (launch.e2e.ts); single-instance.e2e.ts checks that this one never
+ * reaches the log.
+ */
+export const FIRST_LAUNCH_TOKEN = 'navaja-e2e-first-launch_TIME1';
+
 /** The embedded WebDriver port, resolved the way @wdio/tauri-service does. */
 export const port = Number.parseInt(process.env.TAURI_WEBDRIVER_PORT ?? '', 10) || 4445;
 
@@ -63,6 +71,10 @@ if (!process.env.WDIO_WORKER_ID) {
   // A fresh settings/log directory, even over one the developer exported, so
   // tests never touch real ones.
   process.env.NAVAJA_APP_DIR = mkdtempSync(join(tmpdir(), 'navaja-e2e-'));
+
+  // The service starts the app with this environment. Each second launch in
+  // single-instance.e2e.ts sets its own.
+  process.env.XDG_ACTIVATION_TOKEN = FIRST_LAUNCH_TOKEN;
 
   // Only this run's screenshots, so none from an earlier run can pass for it.
   rmSync(screenshotDir, { recursive: true, force: true });

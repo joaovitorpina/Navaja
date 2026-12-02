@@ -11,6 +11,8 @@ use zbus::proxy::CacheProperties;
 
 use super::ShellPlatform;
 
+mod handoff;
+
 /// The names tray-icon (through libappindicator-sys) tries, in its order:
 /// the Ayatana fork first, then the original, then the unversioned names an
 /// AppImage may carry.
@@ -58,6 +60,10 @@ impl ShellPlatform for Linux {
 
     fn tray_host_registered(&self) -> bool {
         self.tray_host.registered()
+    }
+
+    fn hand_off_launch(&self, identifier: &str) -> bool {
+        handoff::hand_off(identifier) != handoff::Outcome::NoPrimary
     }
 
     fn start_tray_host_check(&'static self) {

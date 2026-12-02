@@ -3,6 +3,7 @@
 //! the command line ever runs a tool action.
 
 use std::ffi::OsString;
+use std::fmt;
 
 use navaja_core::ToolId;
 
@@ -20,6 +21,53 @@ pub struct Args {
     pub tool: Option<String>,
     /// Unix: allow running as root (refused by default).
     pub allow_root: bool,
+    /// The launcher's activation token, which a second launch on Linux adds
+    /// as [`ACTIVATION_TOKEN_ARG`] when it hands itself to the running
+    /// Navaja (`platform/linux/handoff.rs`, roadmap M2b, item 8).
+    pub activation_token: Option<ActivationToken>,
+}
+
+/// The argument that carries an activation token, always with its value
+/// after `=` in the same argument. A token therefore never takes another
+/// argument's place, and `--activation-token` alone is ignored.
+pub const ACTIVATION_TOKEN_ARG: &str = "--activation-token=";
+
+/// The longest token accepted, in bytes. Real ones are far shorter: GNOME's
+/// and KDE's Wayland tokens, and X11 startup ids (program, pid, host name
+/// and time), run to a few dozen bytes, at most a couple of hundred.
+pub const ACTIVATION_TOKEN_MAX_LEN: usize = 512;
+
+/// A launcher's activation token (`XDG_ACTIVATION_TOKEN` on Wayland,
+/// `DESKTOP_STARTUP_ID` on X11): printable ASCII, not empty, not starting
+/// with `-`, and at most [`ACTIVATION_TOKEN_MAX_LEN`] bytes. Its `Debug`
+/// never shows the value, and it is never logged.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ActivationToken(String);
+
+impl ActivationToken {
+    /// The token, if `value` is one Navaja accepts.
+    pub fn new(value: &str) -> Option<Self> {
+        let valid = !value.is_empty()
+            && value.len() <= ACTIVATION_TOKEN_MAX_LEN
+            && !value.starts_with('-')
+            && value.bytes().all(|byte| matches!(byte, b' '..=b'~'));
+        valid.then(|| Self(value.to_owned()))
+    }
+
+    /// The token as the argument a second launch adds to its own.
+    #[cfg_attr(
+        all(not(target_os = "linux"), not(test)),
+        expect(dead_code, reason = "only Linux hands a second launch over itself")
+    )]
+    pub fn to_arg(&self) -> String {
+        format!("{ACTIVATION_TOKEN_ARG}{}", self.0)
+    }
+}
+
+impl fmt::Debug for ActivationToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ActivationToken(..)")
+    }
 }
 
 /// Parses `argv` (including the program name). Unknown arguments are ignored:
@@ -54,6 +102,8 @@ where
             Some(other) => {
                 if let Some(id) = other.strip_prefix("--tool=") {
                     args.tool = Some(id.to_owned()).filter(|id| ToolId::is_valid(id));
+                } else if let Some(token) = other.strip_prefix(ACTIVATION_TOKEN_ARG) {
+                    args.activation_token = ActivationToken::new(token);
                 }
             }
             None => {}
@@ -159,6 +209,90 @@ mod tests {
             OsString::from("uuid"),
         ]);
         assert_eq!(args.tool.as_deref(), Some("uuid"));
+    }
+
+    fn token(value: &str) -> String {
+        format!("{ACTIVATION_TOKEN_ARG}{value}")
+    }
+
+    #[test]
+    fn a_valid_activation_token_is_kept() {
+        for value in [
+            "gnome-shell/Terminal/2541-6-host_TIME31337",
+            "kwin-12",
+            "a b",
+            "~",
+            &"x".repeat(ACTIVATION_TOKEN_MAX_LEN),
+        ] {
+            let args = parse(argv(&[&token(value)]));
+            assert_eq!(
+                args.activation_token,
+                ActivationToken::new(value),
+                "{value}"
+            );
+            assert!(args.activation_token.is_some(), "{value}");
+        }
+    }
+
+    #[test]
+    fn an_invalid_activation_token_is_dropped() {
+        for value in [
+            "",
+            "bad\u{7}token",
+            "new\nline",
+            "tab\there",
+            "del\u{7f}",
+            "caf\u{e9}",
+            "\u{1f52a}",
+            "-flag",
+            "--tool",
+            &"x".repeat(ACTIVATION_TOKEN_MAX_LEN + 1),
+        ] {
+            assert_eq!(
+                parse(argv(&[&token(value)])).activation_token,
+                None,
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_activation_token_never_takes_another_arguments_place() {
+        // Only the `=` form: alone, the argument takes nothing after it.
+        let args = parse(argv(&["--activation-token", "--tool", "uuid"]));
+        assert_eq!(args.activation_token, None);
+        assert_eq!(args.tool.as_deref(), Some("uuid"));
+
+        let args = parse(argv(&["--activation-token", "kwin-12"]));
+        assert_eq!(args.activation_token, None);
+
+        // `--tool` never takes the token argument as its value.
+        let args = parse(argv(&["--tool", &token("kwin-12")]));
+        assert_eq!(args.tool, None);
+        assert_eq!(args.activation_token, ActivationToken::new("kwin-12"));
+
+        // A flag is never a token.
+        let args = parse(argv(&[&token("--toggle")]));
+        assert_eq!(args.activation_token, None);
+        assert!(!args.toggle);
+    }
+
+    #[test]
+    fn the_last_activation_token_wins() {
+        let args = parse(argv(&[&token("first"), &token("second")]));
+        assert_eq!(args.activation_token, ActivationToken::new("second"));
+    }
+
+    #[test]
+    fn an_activation_token_never_shows_in_debug_output() {
+        let args = parse(argv(&[&token("secret-launcher-token")]));
+        let debug = format!("{args:?}");
+        assert!(!debug.contains("secret-launcher-token"), "{debug}");
+        assert!(debug.contains("ActivationToken(..)"), "{debug}");
+        assert_eq!(
+            ActivationToken::new("kwin-12").unwrap().to_arg(),
+            "--activation-token=kwin-12"
+        );
     }
 
     #[test]

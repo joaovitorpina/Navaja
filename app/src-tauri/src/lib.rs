@@ -83,6 +83,16 @@ pub fn run() -> Result<i32, StartError> {
         let _ = paths::ensure_private_dir(dir);
     }
     let logs = logging::init(app_dir.as_deref());
+
+    // Linux: a second launch hands itself, with the launcher's activation
+    // token, to the running Navaja and ends here, returning rather than
+    // exiting (the workspace lints deny `exit`). Elsewhere the
+    // single-instance plugin hands it over during setup.
+    let context = tauri::generate_context!();
+    if platform::shell().hand_off_launch(&context.config().identifier) {
+        return Ok(0);
+    }
+
     // Linux: whether the desktop shows tray icons, asked now and off the main
     // thread, so its wait never delays the window (docs/architecture.md §5).
     platform::shell().start_tray_host_check();
@@ -171,7 +181,7 @@ pub fn run() -> Result<i32, StartError> {
                 Ok(())
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .inspect_err(|error| tracing::error!(%error, "starting the app failed"))?;
 
     // Some quits end the process inside the event loop even with
@@ -229,9 +239,15 @@ fn e2e_harness_launched() -> bool {
 /// end is ready, the request waits for it (see `window::ready`).
 fn on_second_launch<R: Runtime>(app: &AppHandle<R>, state: &state::AppState, argv: Vec<String>) {
     let args = args::parse(argv);
+    // Whether the launcher's token came along; never the token itself.
+    tracing::info!(
+        activation_token = args.activation_token.is_some(),
+        "second launch"
+    );
     let request = window::Request {
         tool: args.tool.filter(|id| state.registry.meta(id).is_some()),
         palette: false,
+        activation_token: args.activation_token,
     };
     let result = if args.toggle {
         window::toggle(app, &state.window, &request)

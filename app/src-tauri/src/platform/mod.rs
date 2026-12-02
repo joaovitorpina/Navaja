@@ -52,6 +52,16 @@ pub trait ShellPlatform: Sync {
     /// is no check.
     fn start_tray_host_check(&'static self) {}
 
+    /// A second launch: hands this launch to the Navaja already running
+    /// with app identifier `identifier`, if one does, and returns whether
+    /// this process should now exit. Only Linux does this itself, so that
+    /// the launcher's activation token reaches the running Navaja (roadmap
+    /// M2b, item 8). Elsewhere, and whenever this returns false, the
+    /// single-instance plugin hands a second launch over during setup.
+    fn hand_off_launch(&self, _identifier: &str) -> bool {
+        false
+    }
+
     /// Sets the webview engine's own preferences. Called once, on the main
     /// thread, for the main window's webview. Only macOS sets any.
     fn set_webview_preferences(&self, _webview: &PlatformWebview) {}

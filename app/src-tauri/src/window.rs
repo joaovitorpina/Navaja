@@ -67,6 +67,9 @@ pub struct Request {
     pub tool: Option<String>,
     /// The command palette.
     pub palette: bool,
+    /// The launcher's activation token, from a second launch on Linux. The
+    /// window uses it to take focus on Wayland (#36); the tray never has one.
+    pub activation_token: Option<crate::args::ActivationToken>,
 }
 
 /// What the shell tracks about the main window: whether the front end has
@@ -105,7 +108,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl WindowState {
     /// Before the front end is ready, keeps `request` for [`ready`] (the
-    /// latest tool wins) and returns true: the window shows then anyway.
+    /// latest tool and the latest activation token win) and returns true: the window shows then anyway.
     /// Returns false once it is ready, and the caller acts itself.
     fn defer(&self, request: &Request) -> bool {
         let mut startup = lock(&self.startup);
@@ -116,6 +119,9 @@ impl WindowState {
             startup.pending.tool = Some(tool.clone());
         }
         startup.pending.palette |= request.palette;
+        if let Some(token) = &request.activation_token {
+            startup.pending.activation_token = Some(token.clone());
+        }
         true
     }
 
@@ -345,6 +351,7 @@ mod tests {
         Request {
             tool: Some(id.to_owned()),
             palette: false,
+            ..Request::default()
         }
     }
 
@@ -355,6 +362,7 @@ mod tests {
         assert!(state.defer(&Request {
             tool: None,
             palette: true,
+            ..Request::default()
         }));
         assert!(state.defer(&tool("json")));
         assert_eq!(
@@ -362,11 +370,35 @@ mod tests {
             Some(Request {
                 tool: Some("json".to_owned()),
                 palette: true,
+                ..Request::default()
             })
         );
         // Once ready, callers act themselves and nothing is kept.
         assert!(!state.defer(&tool("uuid")));
         assert_eq!(state.mark_ready(), None);
+    }
+
+    #[test]
+    fn the_latest_activation_token_waits_for_the_front_end_too() {
+        let token = |value| crate::args::ActivationToken::new(value);
+        let state = WindowState::default();
+        assert!(state.defer(&Request {
+            activation_token: token("first"),
+            ..tool("uuid")
+        }));
+        assert!(state.defer(&Request {
+            activation_token: token("second"),
+            ..Request::default()
+        }));
+        // A request without one keeps the token already waiting.
+        assert!(state.defer(&tool("json")));
+        assert_eq!(
+            state.mark_ready(),
+            Some(Request {
+                activation_token: token("second"),
+                ..tool("json")
+            })
+        );
     }
 
     #[test]
