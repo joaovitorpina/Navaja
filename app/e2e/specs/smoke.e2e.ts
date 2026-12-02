@@ -1,5 +1,6 @@
 import { $, browser, expect } from '@wdio/globals';
 import { currentHash, goHome, UUID_V4 } from '../support/app';
+import { screenshot } from '../support/screenshot';
 
 describe('shell', () => {
   beforeEach(goHome);
@@ -32,6 +33,7 @@ describe('shell', () => {
     const first = $(option);
     await expect(first).toHaveText(expect.stringContaining('UUID generator'));
     await expect(first).toHaveAttribute('aria-selected', 'true');
+    await screenshot('palette-finds-uuid-generator');
     await browser.keys('Enter');
 
     // The test started on Home, so only the palette can have opened the tool.
@@ -44,5 +46,6 @@ describe('shell', () => {
     await browser.waitUntil(async () => UUID_V4.test(await output.getText()), {
       timeoutMsg: 'no v4 UUID appeared',
     });
+    await screenshot('palette-opened-uuid-generator');
   });
 });

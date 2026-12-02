@@ -264,3 +264,17 @@ jobs:
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: '1'
         run: dbus-run-session -- xvfb-run -a bash app/e2e/strace-guard.sh
+
+      # What each end-to-end spec saw (app/e2e/support/screenshot.ts), and a
+      # picture of every failed test, so a reviewer can look at the app on
+      # each OS. It runs after a failure too, which is when the pictures help
+      # most. WebDriver captures the page only, with no window frame or tray.
+      # Anyone who can see the run can download it, so it is kept 14 days.
+      - name: Upload the end-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-screenshots-${{ matrix.os }}
+          path: app/e2e/output/screenshots/
+          if-no-files-found: warn
+          retention-days: 14

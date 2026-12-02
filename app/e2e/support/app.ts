@@ -18,3 +18,25 @@ export async function goHome(): Promise<void> {
 export function currentHash(): Promise<string> {
   return browser.execute(() => window.location.hash);
 }
+
+/**
+ * Picks `value` in the native `<select>` matched by `selector`, as a change
+ * by the user would, and checks that it took. WebKitGTK's embedded WebDriver
+ * can't drive a native `<select>`: `selectByVisibleText` and arrow keys both
+ * leave it unchanged on Linux. So this sets the value from script and fires
+ * the events a real change fires, the same way on every OS.
+ */
+export async function selectOption(selector: string, value: string): Promise<void> {
+  await browser.execute(
+    (selector, value) => {
+      const select = document.querySelector<HTMLSelectElement>(selector);
+      if (!select) throw new Error(`no <select> matches ${selector}`);
+      select.value = value;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    selector,
+    value,
+  );
+  await expect($(selector)).toHaveValue(value);
+}

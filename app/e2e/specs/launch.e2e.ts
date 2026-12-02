@@ -1,5 +1,6 @@
 import { $, browser, expect } from '@wdio/globals';
 import { currentHash, UUID_V4 } from '../support/app';
+import { screenshot } from '../support/screenshot';
 
 // The harness starts the app with `--tool uuid` (wdio.conf.ts), as a desktop
 // shortcut would. On a first launch the route comes from an initialization
@@ -15,5 +16,6 @@ describe('first launch', () => {
     await browser.waitUntil(async () => UUID_V4.test(await output.getText()), {
       timeoutMsg: 'no v4 UUID appeared',
     });
+    await screenshot('launch-opens-uuid-generator');
   });
 });
