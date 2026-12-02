@@ -3,6 +3,7 @@
   import type { Component } from 'svelte';
   import type { ToolMeta } from '$bindings/ToolMeta';
   import GeneratorView from '../generic/GeneratorView.svelte';
+  import TransformView from '../generic/TransformView.svelte';
   import ToolIcon from '$lib/ToolIcon.svelte';
   import { t } from '$lib/i18n';
   import type { ViewProps } from '$lib/view-kit';
@@ -31,7 +32,9 @@
   </header>
 
   {#key meta.id}
-    {#if meta.ui.kind === 'generator'}
+    {#if meta.ui.kind === 'transform'}
+      <TransformView {meta} spec={meta.ui} />
+    {:else if meta.ui.kind === 'generator'}
       <GeneratorView {meta} spec={meta.ui} />
     {:else if meta.ui.kind === 'custom'}
       {@const load = customView(meta.ui.view)}

@@ -57,6 +57,69 @@ export const uuidTool = {
   },
 } satisfies ToolMeta;
 
+/**
+ * A Transform tool with one option of each `Control` kind: `indent` and
+ * `sort` apply to `format` only, `strict` and `note` to every mode.
+ */
+export const transformTool = {
+  specVersion: 1,
+  id: 'fmt',
+  name: 'Formatter',
+  description: 'Formats or minifies text.',
+  category: 'formatters',
+  keywords: ['format'],
+  icon: ICON,
+  capabilities: [],
+  actions: [
+    { id: 'format', label: 'Format', destructive: false },
+    { id: 'minify', label: 'Minify', destructive: false },
+  ],
+  tray: false,
+  ui: {
+    kind: 'transform',
+    modes: ['format', 'minify'],
+    input: { lang: 'json', placeholder: 'Paste JSON' },
+    options: [
+      {
+        key: 'indent',
+        label: 'Indent',
+        control: { kind: 'integer', min: 0, max: 8, default: 2 },
+        modes: ['format'],
+      },
+      {
+        key: 'sort',
+        label: 'Key order',
+        control: {
+          kind: 'choice',
+          choices: [
+            { value: 'keep', label: 'As written' },
+            { value: 'sorted', label: 'Sorted' },
+          ],
+          default: 'keep',
+        },
+        modes: ['format'],
+      },
+      {
+        key: 'strict',
+        label: 'Strict',
+        control: { kind: 'toggle', default: false },
+        modes: [],
+      },
+      {
+        key: 'note',
+        label: 'Note',
+        control: { kind: 'text', default: '', limit: 40 },
+        modes: [],
+      },
+    ],
+    outputs: [
+      { key: 'result', label: 'Result', format: { kind: 'code', lang: 'json' } },
+      { key: 'summary', label: 'Summary', format: { kind: 'text' } },
+    ],
+    live: true,
+  },
+} satisfies ToolMeta;
+
 export const otherTool = {
   ...uuidTool,
   id: 'other',

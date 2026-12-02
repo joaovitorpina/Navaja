@@ -18,6 +18,7 @@
     band = $bindable(bandOfText(value)),
     onchange,
     onrun,
+    canRun = true,
   }: {
     /** The starting text. */
     value?: string;
@@ -32,6 +33,8 @@
     onchange?: (text: string) => void;
     /** Run, offered over 1 MiB instead of live runs. */
     onrun?: (text: string) => void;
+    /** False disables Run, as for a destructive mode with no confirmation yet. */
+    canRun?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -78,7 +81,8 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
-          class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle"
+          class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle disabled:opacity-50"
+          disabled={!canRun}
           onclick={() => onrun?.(current())}>{t('shell.editor.run', 'Run')}</button
         >
         <p class="text-sm text-muted">
@@ -92,7 +96,8 @@
       {#snippet actions()}
         <button
           type="button"
-          class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle"
+          class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle disabled:opacity-50"
+          disabled={!canRun}
           onclick={() => onrun?.(text)}>{t('shell.editor.run', 'Run')}</button
         >
         <CopyButton {text} label={t('shell.editor.copy_all', 'Copy all')} />

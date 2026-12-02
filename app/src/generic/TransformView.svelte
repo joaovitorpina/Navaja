@@ -1,0 +1,201 @@
+<script lang="ts">
+  // Input -> outputs, with modes (e.g. format/minify). Rendered from
+  // TransformSpec: the modes, each mode's options, the input in the editor,
+  // and the outputs. A live spec runs 150 ms after the last change while the
+  // input is in the editor's language band (up to 1 MiB); larger input, or a
+  // spec that isn't live, runs from Run (architecture §6).
+  import { onMount, untrack } from 'svelte';
+  import type { ToolError } from '$bindings/ToolError';
+  import type { ToolMeta } from '$bindings/ToolMeta';
+  import type { TransformSpec } from '$bindings/TransformSpec';
+  import { t } from '$lib/i18n';
+  import { type Run, type ToolInput, type ToolOutput, isToolOutput, runTool } from '$lib/ipc';
+  import InputEditor from '../editor/InputEditor.svelte';
+  import type { Band } from '../editor/size';
+  import { defaultValues } from './options';
+  import OptionControl from './OptionControl.svelte';
+  import OutputView from './OutputView.svelte';
+
+  let { meta, spec }: { meta: ToolMeta; spec: TransformSpec } = $props();
+
+  /** Quiet time before a live run. */
+  const DEBOUNCE_MS = 150;
+
+  // Initial values only: ToolHost remounts this view for each tool.
+  let mode = $state(untrack(() => spec.modes[0] ?? ''));
+  // Every option's value, kept across mode switches; a run sends only the
+  // current mode's (options.ts).
+  let values = $state<ToolInput>(untrack(() => defaultValues(spec.options)));
+  // The editor's text while it is in the language band; larger text reaches
+  // a run through the editor's Run.
+  let text = $state.raw('');
+  let band = $state<Band>('language');
+  let output = $state.raw<ToolOutput | null>(null);
+  let error = $state.raw<ToolError | null>(null);
+  let running = $state(false);
+  let form = $state<HTMLFormElement>();
+  let current: Run | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const formId = $derived(`transform-${meta.id}`);
+  const options = $derived(
+    spec.options.filter((o) => o.modes.length === 0 || o.modes.includes(mode)),
+  );
+  const action = $derived(meta.actions.find((a) => a.id === mode));
+  // Destructive modes need the confirmation dialog (#59), which doesn't exist
+  // yet, so they never run from here. The registry already keeps live specs
+  // free of them.
+  const blocked = $derived(action?.destructive ?? false);
+  const live = $derived(spec.live && band === 'language' && !blocked);
+
+  /** The current mode's option values, a plain snapshot (they are primitives). */
+  function modeValues(): ToolInput {
+    const sent: ToolInput = {};
+    for (const option of options) {
+      const value = values[option.key];
+      if (value !== undefined) sent[option.key] = value;
+    }
+    return sent;
+  }
+
+  function run(input: string) {
+    clearTimeout(timer);
+    if (blocked) return;
+    void current?.cancel();
+    const started = runTool(meta.id, mode, { ...modeValues(), input });
+    current = started;
+    running = true;
+    void started.result.then((result) => {
+      if (current !== started) return; // superseded by a newer run
+      running = false;
+      if (!result.ok) {
+        error = result.error;
+      } else if (isToolOutput(result.value)) {
+        output = result.value;
+        error = null;
+      } else {
+        error = { code: 'core.ipc', message: 'malformed tool output', details: null };
+      }
+    });
+  }
+
+  /** Run, from the button or the editor: shows the options' errors instead of running. */
+  function runNow(input: string) {
+    if (form && !form.reportValidity()) return;
+    run(input);
+  }
+
+  // A live run follows every change of input, mode or option. Empty input
+  // clears the result instead of running, so a tool never greets an empty
+  // editor with an error.
+  $effect(() => {
+    const input = text;
+    void mode;
+    for (const option of options) void values[option.key];
+    if (!live) {
+      clearTimeout(timer);
+      return;
+    }
+    untrack(() => {
+      clearTimeout(timer);
+      if (input === '') {
+        void current?.cancel();
+        current = null;
+        running = false;
+        output = null;
+        error = null;
+        return;
+      }
+      timer = setTimeout(() => {
+        // Options the form refuses (a blank number) wait for a valid value.
+        if (form && !form.checkValidity()) return;
+        run(input);
+      }, DEBOUNCE_MS);
+    });
+  });
+
+  onMount(() => () => {
+    clearTimeout(timer);
+    void current?.cancel();
+  });
+</script>
+
+<form
+  id={formId}
+  class="flex flex-wrap items-end gap-4"
+  bind:this={form}
+  onsubmit={(e) => {
+    e.preventDefault();
+    if (band === 'language') run(text);
+  }}
+>
+  {#if spec.modes.length > 1}
+    <fieldset class="flex flex-col gap-1 text-sm">
+      <legend class="mb-1 text-muted">{t('shell.transform.mode', 'Mode')}</legend>
+      <div class="flex overflow-hidden rounded-md border border-muted">
+        {#each spec.modes as id (id)}
+          {@const label = meta.actions.find((a) => a.id === id)?.label ?? id}
+          <label
+            class="cursor-pointer border-l border-muted px-3 py-1.5 first:border-l-0 has-checked:bg-accent has-checked:text-canvas has-focus-visible:outline-2 has-focus-visible:outline-accent"
+          >
+            <input
+              type="radio"
+              class="sr-only"
+              name="mode-{meta.id}"
+              value={id}
+              bind:group={mode}
+            />
+            {t(`tool.${meta.id}.action.${id}`, label)}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+  {/if}
+  {#each options as option (option.key)}
+    <OptionControl toolId={meta.id} {option} bind:value={values[option.key]} />
+  {/each}
+</form>
+
+<div class="flex min-h-64 flex-col gap-2">
+  <InputEditor
+    lang={spec.input.lang}
+    placeholder={spec.input.placeholder}
+    bind:band
+    onchange={(next) => (text = next)}
+    onrun={runNow}
+    canRun={!blocked}
+  />
+  {#if band === 'language' && (!spec.live || blocked)}
+    <div>
+      <button
+        type="submit"
+        form={formId}
+        class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
+        aria-busy={running}
+        disabled={blocked}
+        aria-describedby={blocked ? `confirm-${meta.id}` : undefined}
+      >
+        {t('shell.editor.run', 'Run')}
+      </button>
+    </div>
+  {/if}
+</div>
+
+{#if blocked}
+  <p id="confirm-{meta.id}" class="text-sm text-muted">
+    {t(
+      'shell.confirm_unavailable',
+      'This action needs a confirmation step that this version of Navaja doesn’t have yet.',
+    )}
+  </p>
+{/if}
+
+{#if error}
+  <p role="alert" class="text-sm text-danger">{t(`error.${error.code}`, error.message)}</p>
+{/if}
+
+<div class="flex flex-col gap-6" aria-busy={running}>
+  {#each spec.outputs as out (out.key)}
+    <OutputView toolId={meta.id} spec={out} value={output?.[out.key]} />
+  {/each}
+</div>
