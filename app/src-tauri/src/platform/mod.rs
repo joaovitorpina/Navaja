@@ -36,6 +36,13 @@ pub trait ShellPlatform: Sync {
     /// reached again from the tray. Windows and macOS always have a tray, so
     /// only Linux checks, for a registered StatusNotifier host. The answer is
     /// cached for the life of the process.
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(
+            dead_code,
+            reason = "only Linux's check calls it until close behaviour (#31)"
+        )
+    )]
     fn tray_host_registered(&self) -> bool {
         true
     }
