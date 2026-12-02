@@ -3,8 +3,16 @@
 // behind that module without touching any tool.
 import path from 'node:path';
 
-/** Packages a view's own tests may import; S2.2 made exactly these resolvable from tools/. */
-const TEST_PACKAGES = new Set(['vitest', '@testing-library/svelte', '@tauri-apps/api/mocks']);
+/**
+ * What a view's own tests may import besides a view's own list: the packages
+ * S2.2 made resolvable from tools/, and the shell's test helpers (axe).
+ */
+const TEST_SPECIFIERS = new Set([
+  'vitest',
+  '@testing-library/svelte',
+  '@tauri-apps/api/mocks',
+  '$lib/view-kit/testing',
+]);
 
 /**
  * Svelte's public entry points for code in the browser. Not svelte/internal
@@ -64,7 +72,7 @@ const ALLOWED =
   '$bindings/<name>';
 const ALLOWED_IN_TESTS =
   `${ALLOWED}; its *.test.ts and *.spec.ts files also vitest, ` +
-  '@testing-library/svelte and @tauri-apps/api/mocks';
+  '@testing-library/svelte, @tauri-apps/api/mocks and $lib/view-kit/testing';
 const SEE = 'See docs/architecture.md §4.';
 
 /**
@@ -125,7 +133,7 @@ function isAllowed(file, specifier) {
   if (SVELTE_ENTRIES.has(specifier)) return true;
   if (specifier === '$lib/view-kit') return true;
   if (BINDING.test(specifier)) return true;
-  return TEST_FILE.test(file) && TEST_PACKAGES.has(specifier);
+  return TEST_FILE.test(file) && TEST_SPECIFIERS.has(specifier);
 }
 
 /**
