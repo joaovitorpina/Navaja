@@ -17,6 +17,7 @@ This describes the v1 design accepted in [ADR 0001](adr/0001-stack.md): Tauri 2 
 
 ```
 Navaja/
+├── README.md · CONTRIBUTING.md (setup, checks, PR rules; links manual-qa.md) · SECURITY.md · LICENSE
 ├── Cargo.toml            virtual workspace: crates/*, tools, app/src-tauri, xtask · [workspace.lints]
 ├── rust-toolchain.toml · clippy.toml · deny.toml · js-licenses.toml · release-plz.toml · renovate.json · .gitattributes (eol=lf)
 ├── .config/nextest.toml  test groups for tests that share machine state (the clipboard)
