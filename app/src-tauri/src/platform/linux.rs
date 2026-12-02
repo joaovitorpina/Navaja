@@ -1,5 +1,6 @@
 #![allow(unsafe_code, reason = "dlopen probe for the tray library")]
 
+use std::ffi::OsStr;
 use std::sync::OnceLock;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -62,6 +63,13 @@ impl ShellPlatform for Linux {
         self.tray_host.registered()
     }
 
+    fn global_shortcut_available(&self) -> bool {
+        !wayland_session(
+            std::env::var_os("XDG_SESSION_TYPE").as_deref(),
+            std::env::var_os("WAYLAND_DISPLAY").as_deref(),
+        )
+    }
+
     fn hand_off_launch(&self, identifier: &str) -> bool {
         handoff::hand_off(identifier) != handoff::Outcome::NoPrimary
     }
@@ -76,6 +84,16 @@ impl ShellPlatform for Linux {
             tracing::warn!(%error, "could not start the tray host check");
         }
     }
+}
+
+/// Whether the session is Wayland, from `XDG_SESSION_TYPE` and
+/// `WAYLAND_DISPLAY`. Either one is enough: GTK draws on Wayland whenever
+/// `WAYLAND_DISPLAY` is set, and even an X11 window forced onto Xwayland
+/// only sees keys while one of Xwayland's own windows has focus, so a global
+/// grab would not work there either.
+fn wayland_session(session_type: Option<&OsStr>, wayland_display: Option<&OsStr>) -> bool {
+    session_type.is_some_and(|value| value.eq_ignore_ascii_case("wayland"))
+        || wayland_display.is_some_and(|value| !value.is_empty())
 }
 
 /// Whether an appindicator library can be loaded. tray-icon panics when
@@ -181,6 +199,22 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+
+    #[test]
+    fn wayland_sessions_have_no_global_shortcut() {
+        let some = |value: &'static str| Some(OsStr::new(value));
+        // A Wayland session, however it shows.
+        assert!(wayland_session(some("wayland"), some("wayland-0")));
+        assert!(wayland_session(some("wayland"), None));
+        assert!(wayland_session(some("Wayland"), None));
+        assert!(wayland_session(None, some("wayland-0")));
+        assert!(wayland_session(some("x11"), some("wayland-1")));
+        // X11, or nothing to go on (a bare Xvfb, say).
+        assert!(!wayland_session(some("x11"), None));
+        assert!(!wayland_session(some("x11"), some("")));
+        assert!(!wayland_session(some("tty"), None));
+        assert!(!wayland_session(None, None));
+    }
 
     /// Answers `IsStatusNotifierHostRegistered` with `registered`, after
     /// `delay`, counting the questions.

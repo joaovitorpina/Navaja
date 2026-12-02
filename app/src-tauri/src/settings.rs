@@ -24,6 +24,12 @@ pub enum Theme {
 pub struct Settings {
     pub version: u32,
     pub theme: Theme,
+    /// The global shortcut that toggles the window, as `hotkey::parse`
+    /// reads it (`Control+Shift+KeyN`), or none. Added in M2b: a file
+    /// without it loads with none.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
 }
 
 impl Default for Settings {
@@ -31,6 +37,7 @@ impl Default for Settings {
         Self {
             version: CURRENT_VERSION,
             theme: Theme::System,
+            shortcut: None,
         }
     }
 }
@@ -88,7 +95,19 @@ fn read(path: &Path) -> Settings {
         return Settings::default();
     };
     match toml::from_str::<Settings>(&text) {
-        Ok(settings) if settings.version == CURRENT_VERSION => settings,
+        Ok(mut settings) if settings.version == CURRENT_VERSION => {
+            // A combination edited by hand into one Navaja cannot register is
+            // dropped, so it never blocks saving anything else.
+            if settings
+                .shortcut
+                .as_deref()
+                .is_some_and(|text| crate::hotkey::parse(text).is_err())
+            {
+                tracing::warn!("saved global shortcut unreadable; dropped");
+                settings.shortcut = None;
+            }
+            settings
+        }
         _ => {
             tracing::warn!("settings file unreadable; set aside and reset to defaults");
             let _ = std::fs::rename(path, path.with_extension("toml.corrupt"));
@@ -134,6 +153,58 @@ mod tests {
         };
         store.set(dark.clone(), |_| {}).unwrap();
         assert_eq!(SettingsStore::load(Some(&dir)).get(), dark);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_m2a_file_without_a_shortcut_still_loads() {
+        let dir = scratch("m2a");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(FILE), "version = 1\ntheme = \"dark\"\n").unwrap();
+        let store = SettingsStore::load(Some(&dir));
+        assert_eq!(
+            store.get(),
+            Settings {
+                theme: Theme::Dark,
+                ..Settings::default()
+            }
+        );
+        assert!(!dir.join("settings.toml.corrupt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_shortcut_round_trips_and_clears() {
+        let dir = scratch("shortcut");
+        let store = SettingsStore::load(Some(&dir));
+        let with = Settings {
+            shortcut: Some("Control+Shift+KeyN".to_owned()),
+            ..Settings::default()
+        };
+        store.set(with.clone(), |_| {}).unwrap();
+        assert_eq!(SettingsStore::load(Some(&dir)).get(), with);
+        store.set(Settings::default(), |_| {}).unwrap();
+        assert_eq!(SettingsStore::load(Some(&dir)).get(), Settings::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_shortcut_is_dropped_and_the_rest_kept() {
+        let dir = scratch("bad-shortcut");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(FILE),
+            "version = 1\ntheme = \"light\"\nshortcut = \"KeyN\"\n",
+        )
+        .unwrap();
+        let store = SettingsStore::load(Some(&dir));
+        assert_eq!(
+            store.get(),
+            Settings {
+                theme: Theme::Light,
+                ..Settings::default()
+            }
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

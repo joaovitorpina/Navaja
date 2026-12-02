@@ -20,6 +20,7 @@ mod clipboard;
 mod commands;
 mod crash;
 mod guard;
+mod hotkey;
 mod logging;
 mod opener;
 mod paths;
@@ -171,6 +172,8 @@ pub fn run() -> Result<i32, StartError> {
                 if theme != settings::Theme::System {
                     commands::apply_theme(&window, theme);
                 }
+                // Windows, macOS and X11; nothing in a Wayland session.
+                hotkey::init(app.handle(), &state);
                 // Some Linux desktops have no tray host or no appindicator
                 // library; the app works without a tray.
                 if !platform::shell().tray_available() {

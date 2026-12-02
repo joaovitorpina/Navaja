@@ -7,4 +7,9 @@ export type AppInfo = { name: string, version: string, specVersion: number,
 /**
  * Running as administrator or root, which Navaja never needs.
  */
-elevated: boolean, };
+elevated: boolean, 
+/**
+ * Whether this session can have a global shortcut: not in a Wayland
+ * session (src/hotkey.rs).
+ */
+globalShortcut: boolean, };

@@ -19,9 +19,11 @@ pub const PALETTE_EVENT: &str = "navaja:palette";
 /// How long to wait for the front end's `shell_ready` before showing anyway.
 const READY_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// A tray click still counts the window as focused if it lost focus this
-/// recently: on Windows, clicking the notification area moves focus to the
-/// taskbar before the click arrives. KeePassXC allows the same 500 ms.
+/// A tray click or the global shortcut still counts the window as focused if
+/// it lost focus this recently: on Windows, clicking the notification area
+/// moves focus to the taskbar before the click arrives, and on X11 the
+/// shortcut's own key grab sends the window a focus-out (NotifyGrab) as the
+/// keys go down. KeePassXC allows the same 500 ms.
 const TRAY_BLUR_GRACE: Duration = Duration::from_millis(500);
 
 /// Where the webview's web traffic goes, on every OS: a closed loopback port
@@ -301,6 +303,15 @@ pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>, state: &WindowState) -> 
     };
     let focus = state.focus();
     toggle_with(&window, focus.focused, focus.since_blur())
+}
+
+/// The global shortcut (src/hotkey.rs): `--toggle`'s toggle, with the
+/// tray's allowance for focus lost just now (see [`TRAY_BLUR_GRACE`]).
+pub fn toggle_from_shortcut<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &WindowState,
+) -> tauri::Result<()> {
+    toggle_from_tray(app, state)
 }
 
 fn toggle_with<R: Runtime>(

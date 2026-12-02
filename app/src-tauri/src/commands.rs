@@ -33,6 +33,9 @@ pub struct AppInfo {
     pub spec_version: u16,
     /// Running as administrator or root, which Navaja never needs.
     pub elevated: bool,
+    /// Whether this session can have a global shortcut: not in a Wayland
+    /// session (src/hotkey.rs).
+    pub global_shortcut: bool,
 }
 
 pub fn app_info_value() -> AppInfo {
@@ -41,6 +44,7 @@ pub fn app_info_value() -> AppInfo {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         spec_version: navaja_core::SPEC_VERSION,
         elevated: crate::platform::shell().is_elevated(),
+        global_shortcut: crate::hotkey::available(),
     }
 }
 
@@ -294,17 +298,25 @@ pub fn settings_get(state: State<'_, Arc<AppState>>) -> Settings {
     state.settings.get()
 }
 
-/// Runs off the main thread: it writes the settings file.
+/// Runs off the main thread: it writes the settings file. A new global
+/// shortcut is registered before the save, so a combination the OS refuses
+/// is never saved and the old one keeps working.
 #[tauri::command(async)]
 pub fn settings_set<R: Runtime>(
+    app: AppHandle<R>,
     state: State<'_, Arc<AppState>>,
     window: WebviewWindow<R>,
     settings: Settings,
 ) -> Result<(), String> {
+    // Held across the save, so the registration and the file always agree.
+    let mut hotkey = state.hotkey.lock();
+    let previous = hotkey.current();
+    hotkey.set(&app, settings.shortcut.as_deref())?;
     // Async, so off the main thread: apply_theme may wait on it (Linux).
     state
         .settings
         .set(settings, |saved| apply_theme(&window, saved.theme))
+        .inspect_err(|_| hotkey.restore(&app, previous))
 }
 
 /// Shows the log folder in the OS file manager, creating it if it is

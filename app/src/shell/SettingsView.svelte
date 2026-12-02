@@ -3,15 +3,19 @@
   import type { Settings } from '$bindings/Settings';
   import type { Theme } from '$bindings/Theme';
   import { t } from '$lib/i18n';
-  import { getSettings, saveSettings } from '$lib/ipc';
+  import { getAppInfo, getSettings, saveSettings } from '$lib/ipc';
   import { applyTheme } from '$lib/theme';
   import OpenLogsButton from './OpenLogsButton.svelte';
+  import ShortcutRecorder from './ShortcutRecorder.svelte';
 
   let settings = $state<Settings | null>(null);
   let error = $state<string | null>(null);
+  let globalShortcut = $state(false);
 
   onMount(async () => {
-    settings = await getSettings();
+    const [loaded, info] = await Promise.all([getSettings(), getAppInfo()]);
+    settings = loaded;
+    globalShortcut = info.globalShortcut;
   });
 
   async function setTheme(select: HTMLSelectElement) {
@@ -27,6 +31,21 @@
       // The select still shows the rejected pick; show what is stored instead.
       select.value = settings.theme;
       error = String(e);
+    }
+  }
+
+  /** Rust registers the combination before saving it; when the OS refuses, it
+   * keeps the old one and says why. */
+  async function setShortcut(shortcut: string | null) {
+    if (!settings) return;
+    const next = { ...settings, shortcut };
+    try {
+      await saveSettings(next);
+      settings = next;
+      error = null;
+    } catch (e) {
+      error = String(e);
+      throw e;
     }
   }
 </script>
@@ -49,6 +68,10 @@
     </label>
   {/if}
   {#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
+
+  {#if settings}
+    <ShortcutRecorder value={settings.shortcut} available={globalShortcut} onchange={setShortcut} />
+  {/if}
 
   <section class="flex flex-col gap-2" aria-labelledby="settings-logs">
     <h2 id="settings-logs" class="text-sm font-medium">{t('shell.settings.logs', 'Logs')}</h2>

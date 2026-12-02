@@ -269,7 +269,7 @@ Rust never runs a destructive action from argv.
 - `window-state`;
 - `opener`, from Rust only and never registered (see "Hand-offs to other programs" above);
 - `updater` (M6);
-- `global-shortcut` (a stretch goal).
+- `global-shortcut`, from Rust only (`src/hotkey.rs`), added in setup on Windows, macOS and X11 and never in a Wayland session; the capability grants none of its commands. It registers the combination recorded in Settings, and a press toggles the window through the same code as `--toggle`. On X11, global-hotkey 0.8 queues the `XUngrabKey` of an unregister, or of a refused register, without sending it, so `hotkey.rs` follows each with a second call that flushes it.
 
 **End-to-end builds** (`--features e2e --config src-tauri/e2e.conf.json`) also load `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver`. They never reach a release. `cargo xtask check` fails if the default features reach `e2e` or either plugin, directly or through other features, if a feature other than `e2e` names a plugin, or if a plugin stops being optional. It also fails if `e2e.conf.json` overrides anything other than the identifier and the capabilities, so the tests run the shipped CSP and keep `withGlobalTauri` off. Each run is kept apart from a Navaja the developer already uses:
 - **Own identifier:** `io.github.joaovitorpina.Navaja.e2e`. An installed copy or a `pnpm tauri dev` instance holds a different single-instance lock and webview profile, so it cannot take over the test launch.

@@ -1,5 +1,6 @@
 //! Shared app state: the tool registry, in-flight runs, settings, the
-//! clipboard, the main window's state and the app directory.
+//! clipboard, the main window's state, the global shortcut and the app
+//! directory.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -9,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use navaja_core::{Registry, Services};
 
 use crate::clipboard::Clipboard;
+use crate::hotkey::Hotkey;
 use crate::settings::SettingsStore;
 use crate::window::WindowState;
 
@@ -22,6 +24,8 @@ pub struct AppState {
     pub settings: SettingsStore,
     pub clipboard: Clipboard,
     pub window: WindowState,
+    /// The global shortcut registered with the OS.
+    pub hotkey: Hotkey,
     /// The directory `run` resolved once at start, which settings, logs and
     /// crash files use too. `None` if the OS gives Navaja none.
     pub app_dir: Option<PathBuf>,
@@ -66,6 +70,7 @@ impl AppState {
             settings,
             clipboard: Clipboard::default(),
             window: WindowState::default(),
+            hotkey: Hotkey::default(),
             app_dir,
             runs: Mutex::new(Runs::default()),
         }
