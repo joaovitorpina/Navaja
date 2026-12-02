@@ -151,7 +151,7 @@ This is the execution plan accepted with [ADR 0001](adr/0001-stack.md). The desi
 
 ### M3 · Text tools (≈3 wk)
 
-1. **S3.1.** Only if it fails, add `run_tool_raw` and/or a raw output tail.
+1. **S3.1** failed on Windows ([ADR 0005](adr/0005-raw-ipc.md)): add `run_tool_raw` and a raw output tail (#187).
 2. **Editor:** CodeMirror and its thresholds, plus Code output with preview and "Copy all".
 3. **Views:** TransformView; KeyValue, Diagnostics and Binary outputs; ConfirmDialog in view-kit; Vitest and axe for each spec variant. Also F6 to cycle panes (architecture §6), cut from M2a.
 4. **JSON:** `tools/json/format.rs`, with proptest against serde_json and fixtures for deep nesting, duplicate keys, huge numbers, surrogates and a BOM. Then **S3.2**, then `mod.rs` and its end-to-end spec.

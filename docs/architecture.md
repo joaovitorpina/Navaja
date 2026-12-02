@@ -321,7 +321,7 @@ Rust never runs a destructive action from argv.
   | 1-10 MB | Plain text, with a Run button |
   | Over 10 MB | Kept out of the editor; a preview plus "Copy all" |
 
-  **(S3.1)** tunes these thresholds.
+  **(S3.1)** kept these thresholds: at 1 MB of JSON the keystroke p95 is 41 ms or less on every OS, and at 2 MB it reaches 120 ms on macOS ([spikes.md](spikes.md) S3.1). Large text crosses the IPC as raw bytes ([ADR 0005](adr/0005-raw-ipc.md)).
 - **Components:** Bits UI 2 with shadcn-svelte copies, Tailwind v4 tokens and system fonts.
 - **Accessibility:** landmarks, F6 to cycle panes (cut from M2a; roadmap M3, item 3), Esc, a live region, and real tables with `aria-sort`.
 - **Lint:** `pnpm lint` checks which files `tools/` holds (§4), then runs ESLint (the recommended JavaScript, TypeScript and Svelte rules, plus the custom-view allowlist from §4) and Prettier over `app/` and `tools/*/ui/`. `pnpm format` applies Prettier.
