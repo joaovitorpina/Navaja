@@ -69,7 +69,9 @@
       if (current !== started) return; // superseded by a newer run
       running = false;
       if (!result.ok) {
+        // The last result belongs to other input, so it goes with the error.
         error = result.error;
+        output = null;
       } else if (isToolOutput(result.value)) {
         output = result.value;
         error = null;
@@ -156,7 +158,8 @@
   {/each}
 </form>
 
-<div class="flex min-h-64 flex-col gap-2">
+<!-- A set height, so the editor fills it (codemirror.ts sets its height to 100%). -->
+<div class="flex h-72 flex-col">
   <InputEditor
     lang={spec.input.lang}
     placeholder={spec.input.placeholder}
@@ -165,21 +168,21 @@
     onrun={runNow}
     canRun={!blocked}
   />
-  {#if band === 'language' && (!spec.live || blocked)}
-    <div>
-      <button
-        type="submit"
-        form={formId}
-        class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
-        aria-busy={running}
-        disabled={blocked}
-        aria-describedby={blocked ? `confirm-${meta.id}` : undefined}
-      >
-        {t('shell.editor.run', 'Run')}
-      </button>
-    </div>
-  {/if}
 </div>
+{#if band === 'language' && (!spec.live || blocked)}
+  <div>
+    <button
+      type="submit"
+      form={formId}
+      class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
+      aria-busy={running}
+      disabled={blocked}
+      aria-describedby={blocked ? `confirm-${meta.id}` : undefined}
+    >
+      {t('shell.editor.run', 'Run')}
+    </button>
+  </div>
+{/if}
 
 {#if blocked}
   <p id="confirm-{meta.id}" class="text-sm text-muted">

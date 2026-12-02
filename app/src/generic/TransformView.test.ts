@@ -184,7 +184,7 @@ describe('TransformView', () => {
     expect(inputOf(runs(calls)[0])?.indent).toBe(4);
   });
 
-  it('shows an error in an alert, and axe finds nothing with every option and output', async () => {
+  it('shows an error in an alert in place of the last result, and axe finds nothing with every option and output', async () => {
     mockApp({
       runResult: (index) =>
         index === 0
@@ -202,6 +202,7 @@ describe('TransformView', () => {
 
     type('x');
     expect((await screen.findByRole('alert')).textContent).toBe('Not JSON.');
+    expect(screen.queryByText('One key')).toBeNull();
     await expectNoAxeViolations();
   });
 
