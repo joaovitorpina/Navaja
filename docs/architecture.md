@@ -315,11 +315,13 @@ Rust never runs a destructive action from argv.
 - **Generic views:** `ToolHost` picks the view from the `UiSpec`. GeneratorView runs on demand, and TransformView (M3) debounces input by 150 ms. Both cancel the previous run and drop stale results. One ConfirmDialog serves every destructive action.
 - **CodeMirror 6**, through a 60-line `{@attach}`:
 
-  | Input size | Editor behaviour |
+  | Input size (UTF-8) | Editor behaviour |
   |---|---|
   | Up to 1 MB | Full language support, with diagnostics from Rust |
   | 1-10 MB | Plain text, with a Run button |
   | Over 10 MB | Kept out of the editor; a preview plus "Copy all" |
+
+  The sizes are in MiB, as S3.1 measured them (1 MB = 2^20 bytes), and are set in one place, `app/src/editor/size.ts`. `InputEditor` picks the band and moves between them as the text changes: a paste that would pass 10 MB leaves the editor, whole. The editor's text box takes the view's label as its accessible name, and copies from it stay native (§5, Clipboard). The editor keeps the line ending text brings in, CRLF or LF, and Enter types it, so a tool gets pasted Windows text with its CRLFs (the hash tool then matches `certutil` on the file). CodeMirror stores one ending per document, so a paste that mixes them takes its first one throughout; a paste into existing lines takes the editor's. Text over 10 MB keeps its endings exactly.
 
   **(S3.1)** kept these thresholds: at 1 MB of JSON the keystroke p95 is 41 ms or less on every OS, and at 2 MB it reaches 120 ms on macOS ([spikes.md](spikes.md) S3.1). Large text crosses the IPC as raw bytes ([ADR 0005](adr/0005-raw-ipc.md)).
 - **Components:** Bits UI 2 with shadcn-svelte copies, Tailwind v4 tokens and system fonts.

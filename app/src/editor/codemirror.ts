@@ -1,0 +1,184 @@
+// CodeMirror 6 as a Svelte attachment (architecture §6). InputEditor.svelte
+// picks the size band; this keeps the editor's own text inside its limit.
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { json } from '@codemirror/lang-json';
+import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import {
+  drawSelection,
+  EditorView,
+  highlightSpecialChars,
+  keymap,
+  placeholder as placeholderText,
+} from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import type { Attachment } from 'svelte/attachments';
+import { EDITOR_MAX_BYTES, LANGUAGE_MAX_BYTES, utf8Length } from './size';
+
+/**
+ * The line ending text brings in: CRLF when its first line break is CRLF,
+ * otherwise LF; null when it has none. The editor keeps it (as VS Code does per
+ * file), so a tool gets pasted Windows text with its CRLFs, and the Hash tool
+ * matches `certutil` on the file (#55). CodeMirror can't store a mix, so a
+ * text that mixes them takes its first one throughout.
+ */
+export function lineEndingOf(text: string): '\r\n' | '\n' | null {
+  const at = text.search(/[\r\n]/);
+  if (at < 0) return null;
+  return text.startsWith('\r\n', at) ? '\r\n' : '\n';
+}
+
+const toCrlf = (text: string) => text.replace(/\r\n|\r|\n/g, '\r\n');
+
+// LF is CodeMirror's default: it splits on any line break and joins with LF.
+// CRLF splits on CRLF alone, so text coming in is converted first.
+const separator = (ending: '\r\n' | '\n' | null) =>
+  ending === '\r\n' ? EditorState.lineSeparator.of('\r\n') : [];
+
+/** Language support by `InputSpec.lang` hint. A hint not listed here edits as plain text. */
+const LANGUAGES: Record<string, () => Extension> = { json };
+
+export interface EditorOptions {
+  /** The starting text, at most EDITOR_MAX_BYTES. */
+  doc: string;
+  lang: string | null;
+  placeholder: string | null;
+  /** The text box's accessible name. */
+  label: string;
+  /** After each change: the text's size, and a getter, since the text can be 10 MiB. */
+  onChange: (bytes: number, text: () => string) => void;
+  /** A paste or drop that would pass EDITOR_MAX_BYTES: the whole new text, which the editor leaves out. */
+  onOversize: (text: string) => void;
+}
+
+export function codeMirror(options: EditorOptions): Attachment<HTMLElement> {
+  return (parent) => {
+    const language = new Compartment();
+    const lineEnding = new Compartment();
+    const support = options.lang ? LANGUAGES[options.lang] : undefined;
+    const ending = lineEndingOf(options.doc);
+    const doc = ending === '\r\n' ? toCrlf(options.doc) : options.doc;
+    let bytes = utf8Length(ending === '\n' ? doc.replace(/\r\n?/g, '\n') : doc);
+    let destroyed = false;
+    const languageFor = (size: number) => (support && size <= LANGUAGE_MAX_BYTES ? support() : []);
+
+    // The new whole text if `text` replaces [from, to), or null while it fits.
+    const oversize = (view: EditorView, text: string, from: number, to: number) => {
+      const { state } = view;
+      const removed = utf8Length(state.sliceDoc(from, to));
+      if (bytes - removed + utf8Length(text) <= EDITOR_MAX_BYTES) return null;
+      return state.sliceDoc(0, from) + text + state.sliceDoc(to);
+    };
+
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc,
+        extensions: [
+          history(),
+          drawSelection(),
+          highlightSpecialChars(),
+          bracketMatching(),
+          syntaxHighlighting(highlight),
+          keymap.of([...defaultKeymap, ...historyKeymap]),
+          options.placeholder ? placeholderText(options.placeholder) : [],
+          EditorView.contentAttributes.of({ 'aria-label': options.label }),
+          language.of(languageFor(bytes)),
+          lineEnding.of(separator(ending)),
+          EditorView.clipboardInputFilter.of((text, state) =>
+            state.lineBreak === '\r\n' ? toCrlf(text) : text,
+          ),
+          theme,
+          EditorView.domEventHandlers({
+            paste(event, view) {
+              const text = event.clipboardData?.getData('text/plain') ?? '';
+              const { from, to } = view.state.selection.main;
+              const whole = oversize(view, text, from, to);
+              // A paste into an editor with no line break yet, or over all of
+              // its text, sets the line ending; any other takes the editor's.
+              const pasted = lineEndingOf(text);
+              const sets =
+                view.state.doc.lines === 1 || (from === 0 && to === view.state.doc.length);
+              if (whole === null && pasted && sets && pasted !== view.state.lineBreak) {
+                view.dispatch({ effects: lineEnding.reconfigure(separator(pasted)) });
+              }
+              if (whole === null) return false;
+              event.preventDefault();
+              options.onOversize(whole);
+              return true;
+            },
+            drop(event, view) {
+              // A dropped file would bypass the size bands; only text is taken.
+              if (event.dataTransfer?.files.length) {
+                event.preventDefault();
+                return true;
+              }
+              const text = event.dataTransfer?.getData('text/plain') ?? '';
+              const at = view.posAtCoords(event) ?? view.state.doc.length;
+              const whole = oversize(view, text, at, at);
+              if (whole === null) return false;
+              event.preventDefault();
+              options.onOversize(whole);
+              return true;
+            },
+          }),
+          EditorView.updateListener.of((update) => {
+            const before = bytes;
+            // A new line ending changes the size of every line break.
+            const breaks = update.startState.doc.lines - 1;
+            bytes += breaks * (update.state.lineBreak.length - update.startState.lineBreak.length);
+            if (!update.docChanged) {
+              if (before !== bytes) options.onChange(bytes, () => update.view.state.sliceDoc());
+              return;
+            }
+            update.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+              bytes += utf8Length(inserted.sliceString(0, inserted.length, update.state.lineBreak));
+              bytes -= utf8Length(update.startState.sliceDoc(fromA, toA));
+            });
+            if (before <= LANGUAGE_MAX_BYTES !== bytes <= LANGUAGE_MAX_BYTES) {
+              // A view can't dispatch while it updates.
+              const effects = language.reconfigure(languageFor(bytes));
+              queueMicrotask(() => destroyed || update.view.dispatch({ effects }));
+            }
+            // sliceDoc joins lines with the editor's line ending; doc.toString() always uses LF.
+            options.onChange(bytes, () => update.view.state.sliceDoc());
+          }),
+        ],
+      }),
+    });
+    return () => {
+      destroyed = true;
+      view.destroy();
+    };
+  };
+}
+
+// The app's light and dark tokens (app.css), so the editor follows the theme.
+const theme = EditorView.theme({
+  '&': {
+    color: 'var(--color-fg)',
+    backgroundColor: 'var(--color-surface)',
+    border: '1px solid var(--color-line)',
+    borderRadius: '0.375rem',
+    height: '100%',
+  },
+  '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '1px' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '0.875rem', lineHeight: '1.5' },
+  '.cm-content': { caretColor: 'var(--color-fg)', padding: '0.5rem 0' },
+  '.cm-line': { padding: '0 0.75rem' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--color-fg)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
+    { backgroundColor: 'var(--color-subtle)' },
+  '.cm-placeholder': { color: 'var(--color-muted)' },
+  '&.cm-focused .cm-matchingBracket': {
+    backgroundColor: 'var(--color-subtle)',
+    outline: '1px solid var(--color-line)',
+  },
+});
+
+const highlight = HighlightStyle.define([
+  { tag: tags.propertyName, color: 'var(--color-accent)' },
+  { tag: [tags.number, tags.bool, tags.null], fontWeight: '600' },
+  { tag: [tags.separator, tags.squareBracket, tags.brace], color: 'var(--color-muted)' },
+  { tag: tags.invalid, color: 'var(--color-danger)' },
+]);
