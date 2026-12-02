@@ -1,10 +1,11 @@
+import { EditorView } from '@codemirror/view';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { ToolMeta } from '$bindings/ToolMeta';
 import App from './App.svelte';
 import { router } from './lib/router.svelte';
 import { expectNoAxeViolations } from './test/axe';
-import { catalog, mockApp, uuidTool } from './test/fixtures';
+import { catalog, envelopeBytes, mockApp, transformTool, uuidTool } from './test/fixtures';
 
 const countError = {
   err: {
@@ -469,6 +470,24 @@ describe('axe', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     await screen.findByRole('alert');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on a transform, its outputs and an error', async () => {
+    mockApp({
+      commands: {
+        list_tools: () => ({ ...catalog, tools: [...catalog.tools, transformTool] }),
+        run_tool: () => envelopeBytes(countError),
+      },
+    });
+    router.go({ kind: 'tool', id: 'fmt' });
+    render(App);
+    await screen.findByRole('radio', { name: 'Format' });
+    await expectNoAxeViolations(document.body, { page: true });
+
+    const box = screen.getByRole('textbox', { name: 'Input' });
+    EditorView.findFromDOM(box)?.dispatch({ changes: { from: 0, insert: '{}' } });
+    await screen.findByRole('alert', {}, { timeout: 2000 });
     await expectNoAxeViolations(document.body, { page: true });
   });
 

@@ -190,7 +190,7 @@ The top-level `ToolMeta` fields. `Registry::new` rejects a tool that breaks a ru
 
 Prefer `Transform` or `Generator`. A custom view needs a reason in the PR.
 
-The registry accepts and runs `Transform` tools today, and their tests pass, but the app has no `TransformView` until M3 ([roadmap](roadmap.md), M3 item 3). Until then it shows such a tool as needing a newer version of Navaja.
+The app renders a `Transform` with `TransformView` ([`app/src/generic/TransformView.svelte`](../app/src/generic/TransformView.svelte)): the modes as one choice, labelled `tool.<id>.action.<mode>`, the current mode's options, the input in the editor and each output through `OutputView`. A destructive mode doesn't run from it until the confirmation dialog lands ([roadmap](roadmap.md), M3 item 3).
 
 Besides `options` and `outputs` (below), the specs have these fields:
 
@@ -198,7 +198,7 @@ Besides `options` and `outputs` (below), the specs have these fields:
 |---|---|
 | `modes` (Transform) | Action ids, shown as modes; the first is the default. Every declared action must be a mode. |
 | `input` (Transform) | `InputSpec { lang, placeholder }`: an editor language hint such as `json` (`None` for plain text) and the placeholder. The pasted text reaches `invoke` as a string under the key `input`. |
-| `live` (Transform) | Re-run, debounced, as the input changes. A live mode can't be `destructive`. |
+| `live` (Transform) | Re-run 150 ms after the last change to the input, the mode or an option, while the input is up to 1 MB (the editor's language band). Larger input, and a spec that isn't live, runs from Run. Emptying the input clears the outputs instead of running. A live mode can't be `destructive`. |
 | `action` (Generator) | The tool's one action. It can't be `destructive`, because the generator view has no confirmation step. |
 | `run_on_open` (Generator) | Run once with the default options when the tool opens. |
 
