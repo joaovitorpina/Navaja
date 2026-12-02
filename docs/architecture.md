@@ -181,7 +181,8 @@ register_tools! {
 | `run_tool(tool, action, runId, input, progress)` | Runs under `spawn_blocking` and returns an `ipc::Response` envelope; progress travels over `ipc::Channel` |
 | `cancel_run`, `copy_text` | |
 | `settings_get`, `settings_set` | |
-| `app_info`, `shell_ready` | |
+| `app_info` | |
+| `shell_ready(labels)` | Shows the window once the front end has rendered (below). `labels` maps each tray item's `t()` key to its text (Tray menu, below) |
 | `open_logs` | Shows `APP_DIR/logs` in the file manager, creating it (privately) if it is missing. An error if Navaja has no `APP_DIR` |
 | `quit` | The tray's Quit path, so the `RunEvent::Exit` clean-up runs. Logs whether the tray or the command asked |
 | `open_url(url)` | Only the URLs Navaja links to, compared exactly (below) and then handed to the browser unchanged |
@@ -288,6 +289,7 @@ Rust never runs a destructive action from argv.
   - every tool with `meta.tray`;
   - Check for updates (M6, direct installs only);
   - Quit.
+  - **Labels:** each item's text comes from the front end's `t()`, under `shell.tray.open`, `shell.tray.search` and `shell.tray.quit`, and `tool.<id>.name` for a tool (`app/src/lib/tray.ts`). The tray is built in `setup`, before the front end exists, so the menu starts with English fallbacks in `tray.rs`: the tool's `meta.name` for a tool. `shell_ready` sends the texts, and Rust sets each item's text in place without rebuilding the menu. It ignores a key no item uses, and a blank text or one over 120 characters, which leave the item as it was. The tooltip, the product name "Navaja", stays a literal, like the start-failure view's heading. The macOS app menu's "Settings… ⌘," is to take its text the same way (M2b, item 1).
 - **Tray icon:**
   - Windows: a left click toggles the window, and a right click opens the menu. The click takes focus from the window before it arrives, so the toggle treats the window as focused if it had focus in the last 500 ms.
   - macOS: a template icon, tinted by the system; a click opens the menu.

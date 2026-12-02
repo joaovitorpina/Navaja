@@ -25,8 +25,12 @@ export interface Run {
 
 export const getAppInfo = (): Promise<AppInfo> => invoke<AppInfo>('app_info');
 
-/** Tells the shell the first frame is rendered, so the window can be shown. */
-export const shellReady = (): Promise<void> => invoke<void>('shell_ready');
+/**
+ * Tells the shell the first frame is rendered, so the window can be shown, and
+ * sends the tray menu's text by t() key (tray.ts).
+ */
+export const shellReady = (labels: Record<string, string>): Promise<void> =>
+  invoke<void>('shell_ready', { labels });
 
 export const listTools = (): Promise<Catalog> => invoke<Catalog>('list_tools');
 
