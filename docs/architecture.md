@@ -115,7 +115,7 @@ register_tools! {
 - **`Registry::new`** validates ids, spec references, categories and icons. It reports every problem of every tool, not just the first. The id `core` is reserved for host error codes.
   - A `Generator` action may not be `destructive`: the generator view runs on one click, with no confirmation step.
 - **`Registry::categories()`** returns the categories in use, as `CategoryInfo { id, label, order }`. The labels and positions come from the host's built-in table; unknown ids sort last, by id.
-- **`Registry::run`** answers an undeclared action with `core.unknown_action` without calling `invoke`, so a tool only ever sees its declared action ids. It wraps `invoke` in `catch_unwind` and returns `core.panicked` when a tool panics.
+- **`Registry::run`** answers an undeclared action with `core.unknown_action` without calling `invoke`, so a tool only ever sees its declared action ids. It then checks every option that applies to the action (all of a `Generator`'s, a `Transform`'s whose `modes` is empty or holds the action): an `Integer` outside `min..=max` or a `Text` longer than `limit` characters is refused with `core.invalid_input` before `invoke`, naming the option by its label, with `{ key, min, max }` or `{ key, limit }` in `details` and never the value. Tools rely on these bounds and check only what the spec can't say (adding-a-tool §4). It wraps `invoke` in `catch_unwind` and returns `core.panicked` when a tool panics.
   - **Panic hook:** the panic payload is never returned. The app must also replace the default panic hook before anything else can panic (first thing in `navaja_lib::run`, see §8): the default hook prints the payload, which may contain input, to stderr.
   - **Debug checks:** with debug assertions (the default for `cargo test`), each output must round-trip exactly through its payload type. A tool may return only its own `<id>.*` codes plus `core.invalid_input`, `core.cancelled` and `core.panicked`.
   - **Panic strategy:** a `compile_error!` stops the build if anyone switches it to `abort`.
@@ -129,7 +129,7 @@ register_tools! {
 - `ui/View.svelte` and `ui/i18n/` exist exactly for `Custom { view: id }`;
 - error codes match `<id>.<snake>`;
 - every declared action, passed to `invoke` with a pre-cancelled `Ctx` and the junk input `{"__navaja_probe__": true}`, returns `core.invalid_input` or `core.cancelled` (tools parse with `typed()` and call `ctx.check()` before any side effect);
-- the generic views' inputs are accepted: defaults, every choice, both toggle values and both integer bounds;
+- the generic views' inputs are accepted: defaults, every choice, both toggle values and both integer bounds, none failing with `core.invalid_input`, `core.invalid_output` or `core.panicked`;
 - every `ErrorCode::from_static` literal in a tool's folder is in the tool's namespace;
 - `Registry::run` refuses an undeclared action with `core.unknown_action`;
 - searching "uid" ranks uuid first (roadmap M2a exit).

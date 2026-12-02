@@ -1,8 +1,8 @@
 //! UUID generator: random (v4) or time-ordered (v7) UUIDs, one or many.
 
 use navaja_core::{
-    ActionMeta, Category, Choice, Control, Ctx, ErrorCode, GeneratorSpec, OptionSpec, OutputKind,
-    OutputSpec, SPEC_VERSION, Tool, ToolError, ToolId, ToolMeta, UiSpec, Value, typed,
+    ActionMeta, Category, Choice, Control, Ctx, GeneratorSpec, OptionSpec, OutputKind, OutputSpec,
+    SPEC_VERSION, Tool, ToolError, ToolId, ToolMeta, UiSpec, Value, typed,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -12,7 +12,6 @@ pub(crate) const TOOL: UuidGenerator = UuidGenerator;
 pub(crate) struct UuidGenerator;
 
 const MAX_COUNT: u32 = 10_000;
-const COUNT_OUT_OF_RANGE: ErrorCode = ErrorCode::from_static("uuid.count_out_of_range");
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -122,12 +121,8 @@ impl Tool for UuidGenerator {
 
     fn invoke(&self, _action: &str, input: Value, ctx: &Ctx<'_>) -> Result<Value, ToolError> {
         let input: Input = typed(input)?;
-        if !(1..=MAX_COUNT).contains(&input.count) {
-            return Err(
-                ToolError::new(COUNT_OUT_OF_RANGE, "Choose between 1 and 10,000 UUIDs.")
-                    .with_details(json!({ "min": 1, "max": MAX_COUNT })),
-            );
-        }
+        // `count` is within 1..=MAX_COUNT: Registry::run refuses anything
+        // else before invoke (docs/adding-a-tool.md §4).
         ctx.check()?;
         Ok(json!({ "uuids": generate(&input, ctx)? }))
     }

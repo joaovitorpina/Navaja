@@ -71,9 +71,17 @@ fn formats_and_case() {
 
 #[test]
 fn count_is_bounded() {
+    // Registry::run refuses counts outside the Integer control's bounds.
     for count in [0, 10_001] {
         let error = run(json!({ "count": count })).unwrap_err();
-        assert_eq!(error.code.as_str(), "uuid.count_out_of_range");
+        assert_eq!(error.code.as_str(), "core.invalid_input");
+        assert_eq!(
+            error.details,
+            Some(json!({ "key": "count", "min": 1, "max": 10_000 }))
+        );
+    }
+    for count in [1, 10_000] {
+        assert!(run(json!({ "count": count })).is_ok(), "count={count}");
     }
 }
 
