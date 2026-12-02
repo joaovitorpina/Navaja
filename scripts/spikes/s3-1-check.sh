@@ -64,6 +64,11 @@ for (const r of result.ipc) {
   const gate = r.mib === 20 ? verdict(r.total.median <= 300) : '';
   lines.push(`| ${r.direction} | ${r.mib} | ${r.total.median} | ${r.total.min} | ${r.total.max} | ${r.decode.median} | ${gate} |`);
 }
+lines.push('', '| Raw IPC (the fallback, no PASS) | MiB | median ms | min | max | decode median |');
+lines.push('|---|---|---|---|---|---|');
+for (const r of result.raw ?? []) {
+  lines.push(`| ${r.direction} | ${r.mib} | ${r.total.median} | ${r.total.min} | ${r.total.max} | ${r.decode.median} |`);
+}
 const rust = {};
 for (const { action, ms } of result.rust ?? []) (rust[action] ??= []).push(ms);
 lines.push('', `Rust's own durations (log lines, ms, in order): sink ${JSON.stringify(rust.sink ?? [])}; source ${JSON.stringify(rust.source ?? [])}`, '');

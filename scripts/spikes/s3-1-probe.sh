@@ -20,6 +20,10 @@
 # - app/src/lib/s3-1.ts: the timings, in the page, with performance.now().
 #   It sits in app/ because CodeMirror is installed there.
 # - codemirror and @codemirror/lang-json in app/, at exact versions.
+# - app/src-tauri/src/s31.rs: two spike-only commands for the fallback, the
+#   raw IPC (FAIL then, in docs/spikes.md). `s31_raw_in` takes the text as a
+#   raw request body; `s31_raw_out` answers with it as raw bytes. Their lines
+#   in lib.rs, build.rs and capabilities/main.json are put back by `remove`.
 # - app/e2e/spikes/s3-1.e2e.ts. `pnpm e2e` runs only the specs
 #   app/e2e/wdio.conf.ts lists, never app/e2e/spikes/, so it runs only when
 #   named with --spec (scripts/spikes/s3-1-check.sh run).
@@ -31,6 +35,10 @@ LIB=tools/lib.rs
 LINE='    probe,'
 PROBE=tools/probe
 TIMING=app/src/lib/s3-1.ts
+SHELL_DIR=app/src-tauri
+RAW="$SHELL_DIR/src/s31.rs"
+# Shell files `create` edits and `remove` checks out again.
+SHELL_EDITS=("$SHELL_DIR/src/lib.rs" "$SHELL_DIR/build.rs" "$SHELL_DIR/capabilities/main.json")
 SPEC_DIR=app/e2e/spikes
 SPEC="$SPEC_DIR/s3-1.e2e.ts"
 # Exact versions, so every OS measures the same editor.
@@ -347,6 +355,39 @@ async function ipc(direction: 'input' | 'envelope', mib: number, runs = 7) {
 }
 
 /**
+ * The fallback, a raw IPC: the same text as raw bytes, with no JSON around
+ * it. `input` encodes the page's string to UTF-8 and sends it as the request
+ * body; `envelope` gets raw bytes back and decodes them to a string. Both
+ * are timed from the page's string to the page's string or answer.
+ */
+async function raw(direction: 'input' | 'envelope', mib: number, runs = 7) {
+  const bytes = Math.round(mib * MIB);
+  const text = textOf(bytes);
+  const totals: number[] = [];
+  const decodes: number[] = [];
+  for (let i = 0; i <= runs; i++) {
+    const started = performance.now();
+    let decode = 0;
+    if (direction === 'input') {
+      const length = await invoke<number>('s31_raw_in', encoder.encode(text));
+      if (i === 0 && length !== encoder.encode(text).length) throw new Error(`raw input counted ${length} bytes at ${mib} MiB`);
+    } else {
+      const body = await invoke<ArrayBuffer | number[]>('s31_raw_out', { bytes });
+      const received = performance.now();
+      const out = new TextDecoder().decode(Array.isArray(body) ? Uint8Array.from(body) : body);
+      decode = performance.now() - received;
+      if (i === 0 && out !== text) throw new Error(`raw output differs at ${mib} MiB`);
+    }
+    const total = performance.now() - started;
+    if (i === 0) continue;
+    totals.push(total);
+    decodes.push(decode);
+    await sleep(50);
+  }
+  return { direction, mib, bytes, total: stats(totals), decode: stats(decodes), samples: totals.map((t) => Math.round(t)) };
+}
+
+/**
  * Times `keys` single-character inserts at the cursor, in the middle of a
  * `mib` MiB document, with JSON language support or as plain text.
  */
@@ -410,12 +451,12 @@ function environment() {
   };
 }
 
-type S31 = { ipc: typeof ipc; editor: typeof editor; environment: typeof environment };
+type S31 = { ipc: typeof ipc; raw: typeof raw; editor: typeof editor; environment: typeof environment };
 
 export function install(element: HTMLElement, text: string): void {
   host = element;
   chunk = text;
-  (window as Window & { __s31?: S31 }).__s31 = { ipc, editor, environment };
+  (window as Window & { __s31?: S31 }).__s31 = { ipc, raw, editor, environment };
 }
 
 export function uninstall(): void {
@@ -442,13 +483,14 @@ import { $, browser, expect } from '@wdio/globals';
 import { screenshot } from '../support/screenshot';
 
 const output = fileURLToPath(new URL('../output/', import.meta.url));
-const results: Record<string, unknown> = { ipc: [], editor: [] };
+const results: Record<string, unknown> = { ipc: [], raw: [], editor: [] };
 /** Probe runs logged before this run, by an earlier run on the same machine. */
 let logLinesBefore = 0;
 
 type Page = Window & {
   __s31: {
     ipc: (direction: string, mib: number) => Promise<unknown>;
+    raw: (direction: string, mib: number) => Promise<unknown>;
     editor: (mib: number, language: string) => Promise<unknown>;
     environment: () => unknown;
   };
@@ -515,6 +557,21 @@ describe('S3.1 IPC and editor', () => {
     results.rust = rustTimes().slice(logLinesBefore);
   });
 
+  it('times the fallback, a raw IPC, in each direction', async function () {
+    this.timeout(1_800_000);
+    for (const mib of [1, 10, 20, 50]) {
+      for (const direction of ['input', 'envelope']) {
+        const result = await browser.execute(
+          (direction, mib) => (window as unknown as Page).__s31.raw(direction, mib),
+          direction,
+          mib,
+        );
+        console.log(`S31 raw ${JSON.stringify(result)}`);
+        (results.raw as unknown[]).push(result);
+      }
+    }
+  });
+
   it('times keystrokes in CodeMirror', async function () {
     this.timeout(1_800_000);
     const cases: Array<[number, string]> = [
@@ -543,16 +600,80 @@ describe('S3.1 IPC and editor', () => {
 });
 EOF
 
+  cat > "$RAW" <<'EOF'
+//! Spike S3.1's throwaway raw IPC commands (docs/spikes.md): what the
+//! fallback, a raw IPC, would cost. scripts/spikes/s3-1-probe.sh writes this
+//! file and removes it again; it is never committed.
+
+use tauri::ipc::{InvokeBody, Request, Response};
+
+const CHUNK: &str = include_str!("../../../tools/probe/chunk.txt");
+
+/// The same text as the probe tool's `text_of`.
+fn text_of(bytes: usize) -> String {
+    let mut text = String::with_capacity(bytes + CHUNK.len());
+    while text.len() < bytes {
+        text.push_str(CHUNK);
+    }
+    let mut end = bytes;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    text
+}
+
+/// Takes the text as the raw request body and answers with its length, once
+/// it is checked to be UTF-8, as a raw `run_tool` would.
+#[tauri::command(async)]
+pub fn s31_raw_in(request: Request<'_>) -> Result<usize, String> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => std::str::from_utf8(bytes)
+            .map(str::len)
+            .map_err(|error| error.to_string()),
+        InvokeBody::Json(_) => Err("expected a raw body".to_owned()),
+    }
+}
+
+/// Answers with `bytes` bytes of the text as raw bytes: a raw output tail.
+#[tauri::command(async)]
+pub fn s31_raw_out(bytes: usize) -> Result<Response, String> {
+    if bytes > 64 * 1024 * 1024 {
+        return Err("too many bytes".to_owned());
+    }
+    Ok(Response::new(text_of(bytes).into_bytes()))
+}
+EOF
+  python3 - "$SHELL_DIR" <<'EOF'
+import sys
+from pathlib import Path
+
+shell = Path(sys.argv[1])
+
+def patch(path, old, new):
+    text = path.read_text(encoding='utf-8')
+    if old not in text:
+        sys.exit(f's3-1-probe: no {old!r} in {path}')
+    path.write_text(text.replace(old, new, 1), encoding='utf-8')
+
+patch(shell / 'src/lib.rs', 'mod commands;\n', 'mod commands;\nmod s31;\n')
+patch(shell / 'src/lib.rs', '            commands::quit,\n',
+      '            commands::quit,\n            s31::s31_raw_in,\n            s31::s31_raw_out,\n')
+patch(shell / 'build.rs', '        "quit",\n', '        "quit",\n        "s31_raw_in",\n        "s31_raw_out",\n')
+patch(shell / 'capabilities/main.json', '    "allow-quit"\n',
+      '    "allow-quit",\n    "allow-s31-raw-in",\n    "allow-s31-raw-out"\n')
+EOF
+
   register
   pnpm --dir app add --save-exact "${CODEMIRROR[@]}"
   echo "Probe created."
 }
 
 remove() {
-  rm -rf "$PROBE" "$SPEC" "$TIMING"
+  rm -rf "$PROBE" "$SPEC" "$TIMING" "$RAW"
   rmdir "$SPEC_DIR" 2> /dev/null || true
   unregister
-  git checkout -- app/package.json pnpm-lock.yaml
+  git checkout -- app/package.json pnpm-lock.yaml "${SHELL_EDITS[@]}"
   echo "Probe removed."
 }
 
