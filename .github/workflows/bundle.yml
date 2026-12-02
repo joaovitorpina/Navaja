@@ -87,7 +87,7 @@ jobs:
           pwsh -NoProfile -Command "Compress-Archive -Path target/release/navaja.exe -DestinationPath target/release/bundle/zip/${name}-portable.zip"
           ls -l target/release/bundle/nsis target/release/bundle/zip
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-windows
           path: |
@@ -163,7 +163,7 @@ jobs:
           grep -qx 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt" || { echo "::error::the app is not ad-hoc signed"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$app"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-macos
           path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
@@ -246,7 +246,7 @@ jobs:
             ls -l "$@"
           done
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-linux
           path: |
