@@ -323,6 +323,8 @@ Rust never runs a destructive action from argv.
 
   The sizes are in MiB, as S3.1 measured them (1 MB = 2^20 bytes), and are set in one place, `app/src/editor/size.ts`. `InputEditor` picks the band and moves between them as the text changes: a paste that would pass 10 MB leaves the editor, whole. The editor's text box takes the view's label as its accessible name, and copies from it stay native (§5, Clipboard). The editor keeps the line ending text brings in, CRLF or LF, and Enter types it, so a tool gets pasted Windows text with its CRLFs (the hash tool then matches `certutil` on the file). CodeMirror stores one ending per document, so a paste that mixes them takes its first one throughout; a paste into existing lines takes the editor's. Text over 10 MB keeps its endings exactly.
 
+  Code output (`OutputKind::Code`) uses the same bands, read-only: up to 1 MB CodeMirror with the `lang` hint's highlighting, up to 10 MB the same as plain text, and over 10 MB a preview whose "Copy all" copies the whole value (`generic/CodeOutput.svelte`). The viewer is `contenteditable="false"` and focusable, and copies its selection from CodeMirror's state through Rust, since CodeMirror draws only the lines in view (§5, Clipboard).
+
   **(S3.1)** kept these thresholds: at 1 MB of JSON the keystroke p95 is 41 ms or less on every OS, and at 2 MB it reaches 120 ms on macOS ([spikes.md](spikes.md) S3.1). Large text crosses the IPC as raw bytes ([ADR 0005](adr/0005-raw-ipc.md)).
 - **Components:** Bits UI 2 with shadcn-svelte copies, Tailwind v4 tokens and system fonts.
 - **Accessibility:** landmarks, F6 to cycle panes (cut from M2a; roadmap M3, item 3), Esc, a live region, and real tables with `aria-sort`.

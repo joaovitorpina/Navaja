@@ -8,6 +8,7 @@
   import type { JsonValue } from '$bindings/serde_json/JsonValue';
   import CopyButton from '$lib/CopyButton.svelte';
   import { t } from '$lib/i18n';
+  import CodeOutput from './CodeOutput.svelte';
 
   let { toolId, spec, value }: { toolId: string; spec: OutputSpec; value: JsonValue | undefined } =
     $props();
@@ -25,7 +26,9 @@
   <h2 class="text-sm font-medium text-muted">{label}</h2>
   {#if value === null || value === undefined}
     <p class="text-sm text-muted">—</p>
-  {:else if spec.format.kind === 'text' || spec.format.kind === 'code'}
+  {:else if spec.format.kind === 'code'}
+    <CodeOutput text={String(value)} lang={spec.format.lang} {label} />
+  {:else if spec.format.kind === 'text'}
     {@const text = String(value)}
     <!-- Focusable so keyboard users can scroll long output. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
