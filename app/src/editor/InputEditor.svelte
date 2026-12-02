@@ -7,7 +7,8 @@
   import CopyButton from '$lib/CopyButton.svelte';
   import { t } from '$lib/i18n';
   import { codeMirror } from './codemirror';
-  import { bandOf, bandOfText, utf8Length, type Band } from './size';
+  import { bandOf, bandOfText, type Band } from './size';
+  import TextPreview from './TextPreview.svelte';
 
   let {
     value = '',
@@ -33,17 +34,12 @@
     onrun?: (text: string) => void;
   } = $props();
 
-  // How many characters of text over 10 MiB are shown.
-  const PREVIEW_CHARS = 4000;
-
   // svelte-ignore state_referenced_locally
   let outside = $state.raw<string | null>(band === 'outside' ? value : null);
   // svelte-ignore state_referenced_locally
   let seed = $state.raw(band === 'outside' ? '' : value);
   // The editor's text, read only when needed: in the plain band it can be 10 MiB.
   let current: () => string = () => seed;
-
-  const megabytes = (text: string) => (utf8Length(text) / 2 ** 20).toFixed(1);
 
   function changed(bytes: number, text: () => string) {
     current = text;
@@ -91,33 +87,21 @@
       </div>
     {/if}
   {:else}
-    {@const preview = outside.slice(0, PREVIEW_CHARS)}
-    <section class="flex min-h-0 flex-col gap-2" aria-label={label}>
-      <p class="text-sm text-muted">
-        {t('shell.editor.too_large', 'Too large to edit here')} ({megabytes(outside)} MB). {t(
-          'shell.editor.preview',
-          'The preview shows its start.',
-        )}
-      </p>
-      <!-- Focusable so keyboard users can scroll the preview. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <pre
-        class="max-h-[40vh] overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-sm break-all whitespace-pre-wrap"
-        tabindex="0">{preview}</pre>
-      <div class="flex flex-wrap gap-2">
+    {@const text = outside}
+    <TextPreview {text} {label} message={t('shell.editor.too_large', 'Too large to edit here')}>
+      {#snippet actions()}
         <button
           type="button"
           class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle"
-          onclick={() => outside !== null && onrun?.(outside)}
-          >{t('shell.editor.run', 'Run')}</button
+          onclick={() => onrun?.(text)}>{t('shell.editor.run', 'Run')}</button
         >
-        <CopyButton text={outside} label={t('shell.editor.copy_all', 'Copy all')} />
+        <CopyButton {text} label={t('shell.editor.copy_all', 'Copy all')} />
         <button
           type="button"
           class="rounded-md border border-line bg-surface px-2.5 py-1 text-sm hover:bg-subtle"
           onclick={clear}>{t('shell.editor.clear', 'Clear')}</button
         >
-      </div>
-    </section>
+      {/snippet}
+    </TextPreview>
   {/if}
 </div>

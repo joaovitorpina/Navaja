@@ -1,5 +1,7 @@
-// CodeMirror 6 as a Svelte attachment (architecture §6). InputEditor.svelte
-// picks the size band; this keeps the editor's own text inside its limit.
+// CodeMirror 6 as Svelte attachments (architecture §6): the input editor and
+// the read-only viewer of Code output. InputEditor.svelte and
+// generic/CodeOutput.svelte pick the size band; the editor keeps its own text
+// inside its limit.
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { json } from '@codemirror/lang-json';
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
@@ -13,6 +15,7 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { Attachment } from 'svelte/attachments';
+import { copyText } from '$lib/ipc';
 import { EDITOR_MAX_BYTES, LANGUAGE_MAX_BYTES, utf8Length } from './size';
 
 /**
@@ -89,6 +92,7 @@ export function codeMirror(options: EditorOptions): Attachment<HTMLElement> {
             state.lineBreak === '\r\n' ? toCrlf(text) : text,
           ),
           theme,
+          editorTheme,
           EditorView.domEventHandlers({
             paste(event, view) {
               const text = event.clipboardData?.getData('text/plain') ?? '';
@@ -160,7 +164,6 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--color-surface)',
     border: '1px solid var(--color-line)',
     borderRadius: '0.375rem',
-    height: '100%',
   },
   '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '1px' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '0.875rem', lineHeight: '1.5' },
@@ -176,9 +179,89 @@ const theme = EditorView.theme({
   },
 });
 
+// The input fills the space its view gives it.
+const editorTheme = EditorView.theme({ '&': { height: '100%' } });
+
+// Output is as tall as its text, up to the old <pre>'s 60vh, then scrolls.
+const viewerTheme = EditorView.theme({
+  '&': { maxHeight: '60vh' },
+  '.cm-scroller': { overflow: 'auto' },
+});
+
 const highlight = HighlightStyle.define([
   { tag: tags.propertyName, color: 'var(--color-accent)' },
   { tag: [tags.number, tags.bool, tags.null], fontWeight: '600' },
   { tag: [tags.separator, tags.squareBracket, tags.brace], color: 'var(--color-muted)' },
   { tag: tags.invalid, color: 'var(--color-danger)' },
 ]);
+
+export interface ViewerOptions {
+  /** The output, at most EDITOR_MAX_BYTES. */
+  text: string;
+  /** `OutputKind::Code`'s hint; null shows plain text (over LANGUAGE_MAX_BYTES). */
+  lang: string | null;
+  /** The text box's accessible name. */
+  label: string;
+}
+
+/** The selected text, ranges joined by line breaks, as CodeMirror copies it. */
+const selectedText = (view: EditorView) =>
+  view.state.selection.ranges
+    .filter((range) => !range.empty)
+    .map((range) => view.state.sliceDoc(range.from, range.to))
+    .join(view.state.lineBreak);
+
+/**
+ * A copy (or cut, which can't remove anything here) from the viewer.
+ * CodeMirror draws only the lines in view, so the DOM selection can't be
+ * copied: the selection is taken from its state, and goes through Rust like
+ * every copy of output (lib/copy.ts).
+ */
+function copyOutput(event: ClipboardEvent, view: EditorView): boolean {
+  event.preventDefault();
+  const text = selectedText(view);
+  // Nothing to show on failure: the clipboard keeps what it had.
+  if (text) copyText(text).catch(() => {});
+  return true;
+}
+
+/**
+ * Code output, read-only: highlighting from the `lang` hint, keyboard
+ * selection and scrolling, and copies through Rust. Not editable, so the
+ * content is `contenteditable="false"` (the data-folder check types its
+ * canary into every editable element) and stays a `data-output` region's
+ * text for lib/copy.ts.
+ */
+export function codeViewer(options: ViewerOptions): Attachment<HTMLElement> {
+  return (parent) => {
+    const ending = lineEndingOf(options.text);
+    const support = options.lang ? LANGUAGES[options.lang] : undefined;
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: ending === '\r\n' ? toCrlf(options.text) : options.text,
+        extensions: [
+          EditorState.readOnly.of(true),
+          EditorView.editable.of(false),
+          drawSelection(),
+          highlightSpecialChars(),
+          syntaxHighlighting(highlight),
+          // Moving and selecting; readOnly stops the editing commands.
+          keymap.of(defaultKeymap),
+          support ? support() : [],
+          separator(ending),
+          // Not editable means not focusable: tabindex lets keyboard users in.
+          EditorView.contentAttributes.of({
+            'aria-label': options.label,
+            'aria-readonly': 'true',
+            tabindex: '0',
+          }),
+          theme,
+          viewerTheme,
+          EditorView.domEventHandlers({ copy: copyOutput, cut: copyOutput }),
+        ],
+      }),
+    });
+    return () => view.destroy();
+  };
+}

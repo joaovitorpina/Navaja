@@ -15,6 +15,8 @@ export const OUTPUT_ATTRIBUTE = 'data-output';
  */
 export function routeOutputCopies(doc: Document = document): () => void {
   const onCopy = (event: ClipboardEvent) => {
+    // Already copied: Code output's viewer copies its selection through Rust itself.
+    if (event.defaultPrevented) return;
     const active = doc.activeElement;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
     // The input editor (CodeMirror) is a contenteditable, and handles its own copies.

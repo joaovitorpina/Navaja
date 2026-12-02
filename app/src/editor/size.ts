@@ -17,6 +17,9 @@ export const LANGUAGE_MAX_BYTES = 1 * 2 ** 20;
  */
 export const EDITOR_MAX_BYTES = 10 * 2 ** 20;
 
+/** How many characters of a text over EDITOR_MAX_BYTES a preview shows (TextPreview.svelte). */
+export const PREVIEW_CHARS = 4000;
+
 /** `language`: up to 1 MiB; `plain`: up to 10 MiB; `outside`: kept out of the editor. */
 export type Band = 'language' | 'plain' | 'outside';
 
