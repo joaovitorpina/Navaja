@@ -9,13 +9,16 @@ export const OUTPUT_ATTRIBUTE = 'data-output';
  * markers. The copy event fires where the selection starts, which can be
  * outside the output (Ctrl+A starts in the sidebar), so this listens on the
  * whole document and acts when the selection touches any output region.
- * Copies from text fields stay native: they hold the user's own input.
+ * Copies from text fields and the input editor stay native: they hold the
+ * user's own input.
  * Installed once by the shell; returns the uninstaller.
  */
 export function routeOutputCopies(doc: Document = document): () => void {
   const onCopy = (event: ClipboardEvent) => {
     const active = doc.activeElement;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+    // The input editor (CodeMirror) is a contenteditable, and handles its own copies.
+    if (active instanceof HTMLElement && active.getAttribute('contenteditable') === 'true') return;
     const selection = doc.getSelection();
     if (!selection || selection.isCollapsed || !touchesOutput(doc, selection)) return;
     const text = selection.toString();
