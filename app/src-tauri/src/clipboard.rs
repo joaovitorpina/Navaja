@@ -2,14 +2,17 @@
 //! offers:
 //! - Windows: kept out of clipboard history and cloud sync, and excluded from
 //!   clipboard monitoring.
-//! - macOS: marked `org.nspasteboard.ConcealedType`, which clipboard-history
-//!   apps honour. Universal Clipboard (Handoff) is not excluded yet; that
-//!   needs NSPasteboard's current-host-only option (roadmap M2b, item 7).
+//! - macOS: written through `NSPasteboard` with the current-host-only option,
+//!   which keeps it off Universal Clipboard (Handoff), and marked
+//!   `org.nspasteboard.ConcealedType`, which clipboard-history apps honour.
 //! - Linux: marked `x-kde-passwordManagerHint`, which Klipper and similar
 //!   history managers honour.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, PoisonError};
+
+#[cfg(target_os = "macos")]
+mod macos;
 
 /// Larger copies are refused (docs/architecture.md §5, "Input limits").
 const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -23,33 +26,52 @@ fn check_size(bytes: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// One long-lived clipboard handle: on Linux the copying process serves the
-/// data, so it must stay alive after the copy.
+/// On Windows and Linux, one long-lived arboard handle: on Linux the copying
+/// process serves the data, so it must stay alive after the copy.
+#[cfg(not(target_os = "macos"))]
+type Handle = Option<arboard::Clipboard>;
+
+/// On macOS, nothing: each copy takes the general pasteboard afresh. The
+/// lock still keeps two copies from interleaving their writes.
+#[cfg(target_os = "macos")]
+type Handle = ();
+
 #[derive(Default)]
-pub struct Clipboard(Mutex<Option<arboard::Clipboard>>);
+pub struct Clipboard(Mutex<Handle>);
 
 impl Clipboard {
     pub fn copy(&self, text: String) -> Result<(), String> {
         check_size(text.len())?;
         let mut handle = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        // A panic in arboard fails this copy instead of the app. The panic
-        // hook records only where it happened, never the payload.
+        // A panic while copying fails this copy instead of the app. The
+        // panic hook records only where it happened, never the payload.
         catch_unwind(AssertUnwindSafe(|| set_text(&mut handle, text))).unwrap_or_else(|_| {
             // The handle may be half-updated; the next copy opens a new one.
-            *handle = None;
+            *handle = Handle::default();
             Err("clipboard failed".to_owned())
         })
     }
 
     /// Drops the handle at exit. On X11 this hands the copied text to the
     /// clipboard manager, or clears it, as the password-manager hint asks.
+    #[cfg(not(target_os = "macos"))]
     pub fn release(&self) {
         let handle = self.0.lock().unwrap_or_else(PoisonError::into_inner).take();
         drop(handle);
     }
+
+    /// Nothing to drop on macOS: the pasteboard keeps the copy after exit.
+    #[cfg(target_os = "macos")]
+    pub fn release(&self) {}
 }
 
-fn set_text(handle: &mut Option<arboard::Clipboard>, text: String) -> Result<(), String> {
+#[cfg(target_os = "macos")]
+fn set_text(_: &mut Handle, text: String) -> Result<(), String> {
+    macos::set_text(&text)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_text(handle: &mut Handle, text: String) -> Result<(), String> {
     if handle.is_none() {
         *handle = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
     }
@@ -67,12 +89,6 @@ fn exclude(set: arboard::Set<'_>) -> arboard::Set<'_> {
     set.exclude_from_history()
         .exclude_from_cloud()
         .exclude_from_monitoring()
-}
-
-#[cfg(target_os = "macos")]
-fn exclude(set: arboard::Set<'_>) -> arboard::Set<'_> {
-    use arboard::SetExtApple;
-    set.exclude_from_history()
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
