@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+use crate::args::ActivationToken;
 use crate::platform::{self, ShellPlatform};
 use crate::state::AppState;
 
@@ -68,8 +69,9 @@ pub struct Request {
     /// The command palette.
     pub palette: bool,
     /// The launcher's activation token, from a second launch on Linux. The
-    /// window uses it to take focus on Wayland (#36); the tray never has one.
-    pub activation_token: Option<crate::args::ActivationToken>,
+    /// window takes focus with it on Wayland (see [`reveal`]); the tray never
+    /// has one.
+    pub activation_token: Option<ActivationToken>,
 }
 
 /// What the shell tracks about the main window: whether the front end has
@@ -205,7 +207,8 @@ pub fn create_main<R: Runtime>(
         std::thread::sleep(READY_TIMEOUT);
         if let Some(request) = state.window.mark_ready() {
             tracing::warn!("front end did not report ready; showing the window anyway");
-            let _ = reveal(&handle).and_then(|()| navigate(&handle, &request));
+            let _ = reveal(&handle, request.activation_token.as_ref())
+                .and_then(|()| navigate(&handle, &request));
         }
     });
     Ok(window)
@@ -238,10 +241,18 @@ pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
     app.get_webview_window(MAIN)
 }
 
-pub fn reveal<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
+/// Shows the window, restores it and gives it focus. `token`, the
+/// launcher's activation token, is how it takes focus on Wayland, where
+/// `set_focus` alone is refused (platform/linux/focus.rs). There, a
+/// minimized window comes back only if the compositor restores it when it
+/// activates it.
+pub fn reveal<R: Runtime>(
+    window: &WebviewWindow<R>,
+    token: Option<&ActivationToken>,
+) -> tauri::Result<()> {
     window.show()?;
     window.unminimize()?;
-    window.set_focus()
+    platform::shell().focus_window(window, token)
 }
 
 /// The front end has rendered (`shell_ready`): shows the window and opens
@@ -251,7 +262,7 @@ pub fn ready<R: Runtime>(window: &WebviewWindow<R>, state: &WindowState) -> taur
     let Some(request) = state.mark_ready() else {
         return Ok(());
     };
-    reveal(window)?;
+    reveal(window, request.activation_token.as_ref())?;
     navigate(window, &request)
 }
 
@@ -268,7 +279,7 @@ pub fn open<R: Runtime>(
     let Some(window) = main_window(app) else {
         return Ok(());
     };
-    reveal(&window)?;
+    reveal(&window, request.activation_token.as_ref())?;
     navigate(&window, request)
 }
 
@@ -286,7 +297,12 @@ pub fn toggle<R: Runtime>(
     let Some(window) = main_window(app) else {
         return Ok(());
     };
-    toggle_with(&window, state.focus().focused, None)?;
+    toggle_with(
+        &window,
+        state.focus().focused,
+        None,
+        request.activation_token.as_ref(),
+    )?;
     navigate(&window, request)
 }
 
@@ -300,20 +316,21 @@ pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>, state: &WindowState) -> 
         return Ok(());
     };
     let focus = state.focus();
-    toggle_with(&window, focus.focused, focus.since_blur())
+    toggle_with(&window, focus.focused, focus.since_blur(), None)
 }
 
 fn toggle_with<R: Runtime>(
     window: &WebviewWindow<R>,
     focused: bool,
     since_blur: Option<Duration>,
+    token: Option<&ActivationToken>,
 ) -> tauri::Result<()> {
     let visible = window.is_visible().unwrap_or(false);
     let minimized = window.is_minimized().unwrap_or(false);
     if should_hide(visible, minimized, focused, since_blur) {
         window.hide()
     } else {
-        reveal(window)
+        reveal(window, token)
     }
 }
 
@@ -380,7 +397,7 @@ mod tests {
 
     #[test]
     fn the_latest_activation_token_waits_for_the_front_end_too() {
-        let token = |value| crate::args::ActivationToken::new(value);
+        let token = |value| ActivationToken::new(value);
         let state = WindowState::default();
         assert!(state.defer(&Request {
             activation_token: token("first"),

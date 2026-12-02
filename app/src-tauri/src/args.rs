@@ -62,6 +62,13 @@ impl ActivationToken {
     pub fn to_arg(&self) -> String {
         format!("{ACTIVATION_TOKEN_ARG}{}", self.0)
     }
+
+    /// The token itself, for the compositor (platform/linux/focus.rs). Never
+    /// log it.
+    #[cfg(target_os = "linux")]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Debug for ActivationToken {

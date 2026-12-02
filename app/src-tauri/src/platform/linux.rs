@@ -9,8 +9,12 @@ use zbus::blocking::connection::Builder as ConnectionBuilder;
 use zbus::blocking::proxy::Builder as ProxyBuilder;
 use zbus::proxy::CacheProperties;
 
-use super::ShellPlatform;
+use tauri::{Runtime, WebviewWindow};
 
+use super::ShellPlatform;
+use crate::args::ActivationToken;
+
+mod focus;
 mod handoff;
 
 /// The names tray-icon (through libappindicator-sys) tries, in its order:
@@ -64,6 +68,14 @@ impl ShellPlatform for Linux {
 
     fn hand_off_launch(&self, identifier: &str) -> bool {
         handoff::hand_off(identifier) != handoff::Outcome::NoPrimary
+    }
+
+    fn focus_window<R: Runtime>(
+        &self,
+        window: &WebviewWindow<R>,
+        token: Option<&ActivationToken>,
+    ) -> tauri::Result<()> {
+        focus::focus(window, token)
     }
 
     fn start_tray_host_check(&'static self) {
