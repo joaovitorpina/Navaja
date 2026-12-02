@@ -7,6 +7,7 @@
 //! `open_url` opens only the exact URLs Navaja links to. Each tool validates
 //! its own options (docs/architecture.md §3).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -16,7 +17,7 @@ use navaja_core::{
 };
 use serde::Serialize;
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 
 use crate::settings::{Settings, Theme};
 use crate::state::AppState;
@@ -80,12 +81,21 @@ pub fn app_info() -> AppInfo {
 /// Called by the front end once it has rendered, so the window never shows
 /// an empty frame. Also opens what a second launch or the tray asked for
 /// meanwhile. See `window::create_main` for the fallback.
+///
+/// `labels` holds `t()`'s text for each tray item, by key (`shell.tray.*`,
+/// `tool.<id>.name`), which replaces the menu's English fallbacks. The
+/// macOS app menu's items will take theirs the same way (#31).
 #[tauri::command]
 pub fn shell_ready<R: Runtime>(
     window: WebviewWindow<R>,
     state: State<'_, Arc<AppState>>,
+    labels: Option<HashMap<String, String>>,
 ) -> Result<(), String> {
-    crate::window::ready(&window, &state.window).map_err(|error| error.to_string())
+    let shown = crate::window::ready(&window, &state.window).map_err(|error| error.to_string());
+    if let Some(labels) = labels {
+        crate::tray::set_labels(window.app_handle(), &labels);
+    }
+    shown
 }
 
 #[tauri::command]

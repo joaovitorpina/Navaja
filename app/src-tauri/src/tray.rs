@@ -4,14 +4,19 @@
 //! - Windows: left click toggles the window; right click opens the menu.
 //! - macOS: template icon, tinted by the system; click opens the menu.
 //! - Linux (StatusNotifierItem): menu only, since click events don't arrive.
+//!
+//! The tray is built in `setup`, before the front end exists, so its items
+//! start with English fallbacks. The front end sends `t()`'s text for each
+//! item's key with `shell_ready`, and [`set_labels`] puts it in place.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use navaja_core::ToolMeta;
 use tauri::image::Image;
 use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::state::AppState;
 use crate::window::{self, Request};
@@ -20,6 +25,15 @@ const OPEN: &str = "open";
 const SEARCH: &str = "search";
 const QUIT: &str = "quit";
 const TOOL: &str = "tool:";
+
+/// What the fixed items show until the front end sends their text.
+const OPEN_FALLBACK: &str = "Open Navaja";
+const SEARCH_FALLBACK: &str = "Search tools…";
+const QUIT_FALLBACK: &str = "Quit Navaja";
+
+/// The longest text, in characters, that an item takes from the front end.
+/// A longer one is ignored, and the item keeps its text.
+const MAX_LABEL_CHARS: usize = 120;
 
 #[cfg(target_os = "macos")]
 const ICON: &[u8] = include_bytes!("../icons/tray/template.png");
@@ -63,21 +77,137 @@ fn menu_action(id: &str) -> Option<MenuAction> {
     }
 }
 
+/// The `t()` key that names a menu item's text: `shell.tray.<item>` for the
+/// fixed items, `tool.<id>.name` for a tool (the key i18n.ts's scheme gives
+/// tool names). `None` for an id this menu never sets.
+fn label_key(id: &str) -> Option<String> {
+    match id {
+        OPEN => Some("shell.tray.open".to_owned()),
+        SEARCH => Some("shell.tray.search".to_owned()),
+        QUIT => Some("shell.tray.quit".to_owned()),
+        _ => id
+            .strip_prefix(TOOL)
+            .map(|tool| format!("tool.{tool}.name")),
+    }
+}
+
+/// One item's text: its menu id, its `t()` key, and what it shows now.
+#[derive(Debug)]
+struct Label {
+    id: String,
+    key: String,
+    text: String,
+}
+
+/// What each menu item shows: the English fallback until the front end
+/// sends its text. Pure, so the tests cover it without a tray.
+#[derive(Debug)]
+struct Labels(Vec<Label>);
+
+impl Labels {
+    /// The menu's items in menu order: the fixed ones, then `tools` as
+    /// `tool_entries` built them, each with its fallback.
+    fn new(tools: &[(String, String)]) -> Self {
+        let fixed = [
+            (OPEN, OPEN_FALLBACK),
+            (SEARCH, SEARCH_FALLBACK),
+            (QUIT, QUIT_FALLBACK),
+        ];
+        let items = fixed
+            .into_iter()
+            .chain(tools.iter().map(|(id, name)| (id.as_str(), name.as_str())));
+        Self(
+            items
+                .filter_map(|(id, fallback)| {
+                    Some(Label {
+                        id: id.to_owned(),
+                        key: label_key(id)?,
+                        text: fallback.to_owned(),
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    /// What the item with menu id `id` shows now.
+    fn text(&self, id: &str) -> Option<&str> {
+        self.0
+            .iter()
+            .find(|label| label.id == id)
+            .map(|label| label.text.as_str())
+    }
+
+    /// Takes the texts the front end sent, by `t()` key, and returns
+    /// `(menu id, text)` for each item whose text changed. A key no item
+    /// uses is ignored. An item keeps its text when its key is missing, or
+    /// when the text sent is blank or longer than [`MAX_LABEL_CHARS`].
+    fn apply(&mut self, sent: &HashMap<String, String>) -> Vec<(String, String)> {
+        let mut changed = Vec::new();
+        for label in &mut self.0 {
+            let Some(text) = sent.get(&label.key) else {
+                continue;
+            };
+            if text.trim().is_empty()
+                || text.chars().count() > MAX_LABEL_CHARS
+                || *text == label.text
+            {
+                continue;
+            }
+            label.text.clone_from(text);
+            changed.push((label.id.clone(), label.text.clone()));
+        }
+        changed
+    }
+}
+
+/// The tray menu's items, kept in Tauri's state so [`set_labels`] can change
+/// their text in place, without rebuilding the menu.
+struct TrayItems<R: Runtime> {
+    labels: Mutex<Labels>,
+    items: HashMap<String, MenuItem<R>>,
+}
+
+/// Puts the texts the front end sent with `shell_ready` on the tray menu's
+/// items, keyed by `t()` key (see [`Labels::apply`]). Does nothing when
+/// there is no tray. Logs a failed item without its text.
+pub fn set_labels<R: Runtime>(app: &AppHandle<R>, sent: &HashMap<String, String>) {
+    let Some(tray) = app.try_state::<TrayItems<R>>() else {
+        return;
+    };
+    let changed = tray
+        .labels
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .apply(sent);
+    for (id, text) in changed {
+        if let Some(item) = tray.items.get(&id)
+            && let Err(error) = item.set_text(text)
+        {
+            tracing::warn!(%error, "setting a tray item's text failed");
+        }
+    }
+}
+
 /// `tools` are the entries `tool_entries` built from the registry.
 pub fn create<R: Runtime>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
     tools: &[(String, String)],
 ) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, OPEN, "Open Navaja", true, None::<&str>)?;
-    let search = MenuItem::with_id(app, SEARCH, "Search tools…", true, None::<&str>)?;
+    let labels = Labels::new(tools);
+    let item = |id: &str| {
+        let text = labels.text(id).unwrap_or_default();
+        MenuItem::with_id(app, id, text, true, None::<&str>)
+    };
+    let open = item(OPEN)?;
+    let search = item(SEARCH)?;
     let tool_items = tools
         .iter()
-        .map(|(id, label)| MenuItem::with_id(app, id.as_str(), label, true, None::<&str>))
+        .map(|(id, _)| item(id))
         .collect::<tauri::Result<Vec<_>>>()?;
     let separator = PredefinedMenuItem::separator(app)?;
     let tools_separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, QUIT, "Quit Navaja", true, None::<&str>)?;
+    let quit = item(QUIT)?;
 
     let mut items: Vec<&dyn IsMenuItem<R>> = vec![&open, &search];
     if !tool_items.is_empty() {
@@ -91,6 +221,8 @@ pub fn create<R: Runtime>(
     TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(ICON)?)
         .icon_as_template(cfg!(target_os = "macos"))
+        // The product name, which no translation changes, so it stays out
+        // of `t()` like the start-failure view's heading in App.svelte.
         .tooltip("Navaja")
         .menu(&menu)
         .show_menu_on_left_click(!cfg!(windows))
@@ -103,6 +235,16 @@ pub fn create<R: Runtime>(
             move |tray, event| on_tray_icon_event(tray, &state, &event)
         })
         .build(app)?;
+
+    let items = [open, search, quit]
+        .into_iter()
+        .chain(tool_items)
+        .map(|item| (item.id().as_ref().to_owned(), item))
+        .collect();
+    app.manage(TrayItems {
+        labels: Mutex::new(labels),
+        items,
+    });
     Ok(())
 }
 
@@ -243,5 +385,108 @@ mod tests {
         for id in ["pinned", "", "tools:pinned"] {
             assert_eq!(menu_action(id), None, "{id:?}");
         }
+    }
+
+    fn sent(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(key, text)| ((*key).to_owned(), (*text).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn every_item_has_a_key_in_the_i18n_scheme() {
+        assert_eq!(label_key(OPEN).as_deref(), Some("shell.tray.open"));
+        assert_eq!(label_key(SEARCH).as_deref(), Some("shell.tray.search"));
+        assert_eq!(label_key(QUIT).as_deref(), Some("shell.tray.quit"));
+        assert_eq!(
+            label_key("tool:pinned").as_deref(),
+            Some("tool.pinned.name")
+        );
+        for id in ["pinned", "", "tools:pinned"] {
+            assert_eq!(label_key(id), None, "{id:?}");
+        }
+    }
+
+    /// The front end sends the fixed items' keys from tray.ts; a key renamed
+    /// on one side only would leave that item in English for good.
+    #[test]
+    fn the_front_end_sends_the_fixed_keys() {
+        let front_end = include_str!("../../src/lib/tray.ts");
+        for id in [OPEN, SEARCH, QUIT] {
+            let key = label_key(id).unwrap();
+            assert!(front_end.contains(&format!("'{key}'")), "{key}");
+        }
+        for fallback in [OPEN_FALLBACK, SEARCH_FALLBACK, QUIT_FALLBACK] {
+            assert!(front_end.contains(&format!("'{fallback}'")), "{fallback}");
+        }
+    }
+
+    #[test]
+    fn the_menu_keeps_its_fallbacks_until_the_front_end_sends_labels() {
+        let registry = registry();
+        let tools = tool_entries(registry.metas());
+        let labels = Labels::new(&tools);
+        assert_eq!(labels.text(OPEN), Some("Open Navaja"));
+        assert_eq!(labels.text(SEARCH), Some("Search tools…"));
+        assert_eq!(labels.text(QUIT), Some("Quit Navaja"));
+        assert_eq!(labels.text("tool:pinned"), Some("Pinned tool"));
+        assert_eq!(labels.0.len(), 3 + tools.len());
+    }
+
+    #[test]
+    fn the_menu_takes_the_labels_the_front_end_sends() {
+        let registry = registry();
+        let mut labels = Labels::new(&tool_entries(registry.metas()));
+        let changed = labels.apply(&sent(&[
+            ("shell.tray.open", "Abrir Navaja"),
+            ("shell.tray.search", "Buscar herramientas…"),
+            ("shell.tray.quit", "Salir de Navaja"),
+            ("tool.pinned.name", "Herramienta fijada"),
+        ]));
+        assert_eq!(
+            changed,
+            [
+                ("open", "Abrir Navaja"),
+                ("search", "Buscar herramientas…"),
+                ("quit", "Salir de Navaja"),
+                ("tool:pinned", "Herramienta fijada"),
+            ]
+            .map(|(id, text)| (id.to_owned(), text.to_owned()))
+        );
+        assert_eq!(labels.text(OPEN), Some("Abrir Navaja"));
+        assert_eq!(labels.text(SEARCH), Some("Buscar herramientas…"));
+        assert_eq!(labels.text(QUIT), Some("Salir de Navaja"));
+        assert_eq!(labels.text("tool:pinned"), Some("Herramienta fijada"));
+        // The same texts again change nothing.
+        assert!(
+            labels
+                .apply(&sent(&[("shell.tray.open", "Abrir Navaja")]))
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn missing_blank_or_oversized_texts_keep_the_current_text() {
+        let registry = registry();
+        let mut labels = Labels::new(&tool_entries(registry.metas()));
+        let long = "x".repeat(MAX_LABEL_CHARS + 1);
+        let changed = labels.apply(&sent(&[
+            ("shell.tray.open", ""),
+            ("shell.tray.search", "  "),
+            ("shell.tray.quit", &long),
+            // Keys no item uses, a menu id among them.
+            ("tool.uuid.name", "UUID"),
+            ("quit", "Quit"),
+        ]));
+        assert!(changed.is_empty(), "{changed:?}");
+        assert_eq!(labels.text(OPEN), Some("Open Navaja"));
+        assert_eq!(labels.text(SEARCH), Some("Search tools…"));
+        assert_eq!(labels.text(QUIT), Some("Quit Navaja"));
+        assert_eq!(labels.text("tool:pinned"), Some("Pinned tool"));
+
+        let exactly = "y".repeat(MAX_LABEL_CHARS);
+        let changed = labels.apply(&sent(&[("shell.tray.quit", &exactly)]));
+        assert_eq!(changed, [("quit".to_owned(), exactly)]);
     }
 }

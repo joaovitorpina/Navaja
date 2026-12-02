@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { router } from './lib/router.svelte';
-import { mockApp } from './test/fixtures';
+import { catalog, mockApp } from './test/fixtures';
 
 const countError = {
   err: {
@@ -35,6 +35,24 @@ describe('shell', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it("sends the tray menu's text with shell_ready", async () => {
+    const pinned = { ...catalog.tools[0], id: 'pinned', name: 'Pinned tool', tray: true };
+    const calls = mockApp({
+      commands: { list_tools: () => ({ ...catalog, tools: [...catalog.tools, pinned] }) },
+    });
+    render(App);
+
+    await vi.waitFor(() => expect(calls.map((c) => c.cmd)).toContain('shell_ready'));
+    expect(calls.find((c) => c.cmd === 'shell_ready')?.args).toEqual({
+      labels: {
+        'shell.tray.open': 'Open Navaja',
+        'shell.tray.search': 'Search tools…',
+        'shell.tray.quit': 'Quit Navaja',
+        'tool.pinned.name': 'Pinned tool',
+      },
+    });
+  });
+
   it('shows the start failure before reporting ready', async () => {
     let alertShown: boolean | undefined;
     const calls = mockApp({
@@ -55,6 +73,12 @@ describe('shell', () => {
     );
     await vi.waitFor(() => expect(calls.map((c) => c.cmd)).toContain('shell_ready'));
     expect(alertShown).toBe(true);
+    // No catalog, so only the tray's fixed items get text.
+    expect(Object.keys(calls.find((c) => c.cmd === 'shell_ready')?.args.labels ?? {})).toEqual([
+      'shell.tray.open',
+      'shell.tray.search',
+      'shell.tray.quit',
+    ]);
   });
 
   it('runs a generator on open and shows its output', async () => {

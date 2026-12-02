@@ -5,6 +5,7 @@
   import { t } from '$lib/i18n';
   import { getAppInfo, getSettings, listTools, quitApp, shellReady } from '$lib/ipc';
   import { applyTheme } from '$lib/theme';
+  import { trayLabels } from '$lib/tray';
   import OpenLogsButton from './shell/OpenLogsButton.svelte';
   import Shell from './shell/Shell.svelte';
 
@@ -28,9 +29,10 @@
     } catch (error) {
       failed = String(error);
     }
-    // Show the window only once the first real frame is ready.
+    // Show the window only once the first real frame is ready. After a start
+    // failure there is no catalog, so only the tray's fixed items get text.
     await tick();
-    await shellReady().catch(() => {});
+    await shellReady(trayLabels(catalog?.tools ?? [])).catch(() => {});
   });
 
   async function quit() {
