@@ -21,7 +21,10 @@
 //! clipboard ends up empty: the copy carries the hint, so the last arboard
 //! handle to drop gives the selection up rather than hand it to a clipboard
 //! manager. The first, the ordinary copy, can reach a clipboard history,
-//! cloud clipboard or Universal Clipboard like any other copy.
+//! cloud clipboard or Universal Clipboard like any other copy. On macOS,
+//! Navaja's copy is written with the current-host-only option, which keeps
+//! it off Universal Clipboard. No API reads that option back, so this test
+//! cannot check it; a person does (roadmap §2, manual QA).
 //!
 //! The clipboard belongs to the whole desktop session. So this binary holds
 //! one test, `.config/nextest.toml` runs it in a test group of one thread,
