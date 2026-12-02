@@ -131,7 +131,7 @@ fn pnpm_error(stdout: &[u8], stderr: &[u8]) -> String {
 
 /// On Windows pnpm is usually a `.cmd` shim (npm, corepack), which Command
 /// does not find by its bare name; a standalone `pnpm.exe` is.
-fn run_pnpm(root: &Path, args: &[&str]) -> Result<Output> {
+pub(crate) fn run_pnpm(root: &Path, args: &[&str]) -> Result<Output> {
     let candidates: &[&str] = if cfg!(windows) {
         &["pnpm.cmd", "pnpm"]
     } else {
