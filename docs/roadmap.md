@@ -332,6 +332,7 @@ cargo nextest run --workspace        # includes serial live port tests from M4, 
 env -u WAYLAND_DISPLAY xvfb-run -a cargo nextest run -p navaja --test clipboard
 cargo deny check bans licenses sources
 cargo xtask licenses                 # npm licences vs deny.toml's allowlist + js-licenses.toml (after pnpm install)
+cargo xtask icons                    # after a brand SVG changes: regenerate app/src-tauri/icons/ from assets/brand/, then commit it
 bash scripts/check-fixture-secrets.sh  # gitleaks over tracked fixtures and snapshots (needs gitleaks on PATH)
 pnpm check && pnpm lint && pnpm test # svelte-check, ESLint+Prettier, Vitest+axe
 pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json && pnpm e2e

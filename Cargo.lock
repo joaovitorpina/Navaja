@@ -5462,6 +5462,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "cargo_metadata 0.23.1",
+ "png 0.18.1",
  "serde",
  "serde_json",
  "tauri-utils",

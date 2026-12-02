@@ -35,10 +35,101 @@ const QUIT_FALLBACK: &str = "Quit Navaja";
 /// A longer one is ignored, and the item keeps its text.
 const MAX_LABEL_CHARS: usize = 120;
 
+// The tray icons, which `cargo xtask icons` makes from assets/brand/
+// (GUIDELINES.md, "Tray icons"). [`icon_png`] picks one for the display.
 #[cfg(target_os = "macos")]
-const ICON: &[u8] = include_bytes!("../icons/tray/template.png");
-#[cfg(not(target_os = "macos"))]
-const ICON: &[u8] = include_bytes!("../icons/tray/color-32.png");
+const TEMPLATE: &[u8] = include_bytes!("../icons/tray/template.png");
+#[cfg(target_os = "macos")]
+const TEMPLATE_2X: &[u8] = include_bytes!("../icons/tray/template@2x.png");
+#[cfg(any(windows, test))]
+const COLOR_ICO: &[u8] = include_bytes!("../icons/tray/color.ico");
+#[cfg(not(any(windows, target_os = "macos")))]
+const COLOR_32: &[u8] = include_bytes!("../icons/tray/color-32.png");
+
+#[cfg(any(windows, test))]
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// The tray icon's PNG for a primary display at `scale` (1.0 is 100 %).
+/// macOS: the 18 pt template image, @2x above 100 %; the system draws it
+/// 18 points high either way.
+#[cfg(target_os = "macos")]
+fn icon_png(scale: f64) -> std::io::Result<&'static [u8]> {
+    Ok(if scale > 1.0 { TEMPLATE_2X } else { TEMPLATE })
+}
+
+/// Windows: the `.ico`'s entry at the small-icon size for the display's
+/// scale, so Windows draws it one to one instead of scaling a 32 px image
+/// (spikes.md S2.3).
+#[cfg(windows)]
+fn icon_png(scale: f64) -> std::io::Result<&'static [u8]> {
+    ico_entry(COLOR_ICO, small_icon_px(scale))
+}
+
+/// Linux: the 32 px PNG; the StatusNotifier host scales it to its panel.
+#[cfg(not(any(windows, target_os = "macos")))]
+fn icon_png(_scale: f64) -> std::io::Result<&'static [u8]> {
+    Ok(COLOR_32)
+}
+
+/// The small-icon size Windows draws in the notification area at `scale`:
+/// 16 px times the scale, so 16, 20, 24, 28 and 32 px from 100 to 200 %.
+#[cfg(any(windows, test))]
+fn small_icon_px(scale: f64) -> u32 {
+    if !scale.is_finite() || scale < 1.0 {
+        return 16;
+    }
+    // Clamped to 16-256 first, so the cast neither truncates nor wraps.
+    (16.0 * scale).round().clamp(16.0, 256.0) as u32
+}
+
+/// The PNG of the `.ico` entry for `want` px: the smallest at least that
+/// wide, or the widest if none is. `cargo xtask icons` writes every entry
+/// as a PNG, which Tauri's `image-png` feature decodes.
+#[cfg(any(windows, test))]
+fn ico_entry(ico: &'static [u8], want: u32) -> std::io::Result<&'static [u8]> {
+    let bad = |what: &str| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("tray .ico: {what}"),
+        )
+    };
+    if ico.len() < 6 || ico[..4] != [0, 0, 1, 0] {
+        return Err(bad("not an icon file"));
+    }
+    let count = usize::from(u16::from_le_bytes([ico[4], ico[5]]));
+    let mut entries = Vec::with_capacity(count);
+    for index in 0..count {
+        let at = 6 + 16 * index;
+        let entry = ico
+            .get(at..at + 16)
+            .ok_or_else(|| bad("truncated directory"))?;
+        let width = if entry[0] == 0 {
+            256
+        } else {
+            u32::from(entry[0])
+        };
+        let length = u32::from_le_bytes([entry[8], entry[9], entry[10], entry[11]]);
+        let offset = u32::from_le_bytes([entry[12], entry[13], entry[14], entry[15]]);
+        let start = usize::try_from(offset).map_err(|_| bad("entry offset"))?;
+        let end = start
+            .checked_add(usize::try_from(length).map_err(|_| bad("entry length"))?)
+            .ok_or_else(|| bad("entry length"))?;
+        let data = ico
+            .get(start..end)
+            .ok_or_else(|| bad("entry outside the file"))?;
+        entries.push((width, data));
+    }
+    let chosen = entries
+        .iter()
+        .filter(|(width, _)| *width >= want)
+        .min_by_key(|(width, _)| *width)
+        .or_else(|| entries.iter().max_by_key(|(width, _)| *width))
+        .ok_or_else(|| bad("no entries"))?;
+    if !chosen.1.starts_with(PNG_SIGNATURE) {
+        return Err(bad("entry is not a PNG; run cargo xtask icons"));
+    }
+    Ok(chosen.1)
+}
 
 /// The menu's tool items: `(menu id, label)` for each tool whose metadata
 /// sets `tray: true`, in registration order. Pure, so the tests cover it
@@ -220,8 +311,16 @@ pub fn create<R: Runtime>(
     items.push(&quit);
     let menu = Menu::with_items(app, &items)?;
 
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |monitor| monitor.scale_factor());
+    let icon = Image::from_bytes(icon_png(scale)?)?;
+    tracing::debug!(scale, width = icon.width(), "tray icon");
+
     TrayIconBuilder::with_id("main")
-        .icon(Image::from_bytes(ICON)?)
+        .icon(icon)
         .icon_as_template(cfg!(target_os = "macos"))
         // The product name, which no translation changes, so it stays out
         // of `t()` like the start-failure view's heading in App.svelte.
@@ -492,5 +591,58 @@ mod tests {
         let exactly = "y".repeat(MAX_LABEL_CHARS);
         let changed = labels.apply(&sent(&[("shell.tray.quit", &exactly)]));
         assert_eq!(changed, [("quit".to_owned(), exactly)]);
+    }
+
+    #[test]
+    fn small_icon_follows_the_display_scale() {
+        for (scale, px) in [
+            (1.0, 16),
+            (1.25, 20),
+            (1.5, 24),
+            (1.75, 28),
+            (2.0, 32),
+            (2.5, 40),
+            (3.0, 48),
+            (0.5, 16),
+            (f64::NAN, 16),
+            (100.0, 256),
+        ] {
+            assert_eq!(small_icon_px(scale), px, "scale {scale}");
+        }
+    }
+
+    #[test]
+    fn tray_ico_has_a_png_for_each_scale() {
+        for (want, got) in [
+            (16, 16),
+            (20, 20),
+            (24, 24),
+            (28, 28),
+            (32, 32),
+            (40, 40),
+            (48, 48),
+            (18, 20),
+            (12, 16),
+            (64, 48),
+        ] {
+            let png = ico_entry(COLOR_ICO, want).unwrap();
+            let image = Image::from_bytes(png).unwrap();
+            assert_eq!(
+                (image.width(), image.height()),
+                (got, got),
+                "asked for {want} px"
+            );
+        }
+    }
+
+    #[test]
+    fn a_broken_ico_is_an_error() {
+        assert!(ico_entry(b"not an icon", 16).is_err());
+        assert!(ico_entry(&[0, 0, 1, 0, 0, 0], 16).is_err());
+        // One entry that points past the end of the file.
+        static PAST_END: [u8; 22] = [
+            0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0, 100, 0, 0, 0, 22, 0, 0, 0,
+        ];
+        assert!(ico_entry(&PAST_END, 16).is_err());
     }
 }

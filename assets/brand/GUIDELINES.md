@@ -66,7 +66,7 @@ These are design tokens. The front end defines the same names as CSS custom prop
 | OS | Asset |
 |---|---|
 | macOS | `tray-template.svg`, rendered as a monochrome **template image** (black plus alpha) at 18 pt (@1x/@2x), so macOS can tint it for light and dark menu bars |
-| Windows | `tray-color.svg`, rendered as a multi-size `.ico` (16, 20, 24, 32, 40, 48 px). It must be crisp at 100-200 % scaling |
+| Windows | `tray-color.svg`, rendered as a multi-size `.ico` (16, 20, 24, 28, 32, 40, 48 px: the small-icon size at 100-300 %). The app loads the entry for the display's scale. It must be crisp at 100-200 % scaling |
 | Linux | `tray-color.svg`, rendered as PNG at 22, 24 and 32 px, plus hicolor theme icons for the `.desktop` file |
 
 ## Copy
