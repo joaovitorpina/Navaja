@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+use crate::platform::{self, ShellPlatform};
 use crate::state::AppState;
 
 pub const MAIN: &str = "main";
@@ -172,20 +173,11 @@ pub fn create_main<R: Runtime>(
     }
     let window = builder.build()?;
 
-    // macOS preferences (docs/architecture.md §5): WebKit skips the guard
-    // script in `srcdoc` frames, so WebRTC is also switched off in the
-    // engine; and the fraudulent-website warnings are off, which the app's
-    // own pages never need, so that WebKit has no reason to ask the system's
-    // Safe Browsing service about them (unproven on CI; ADR 0003).
-    #[cfg(target_os = "macos")]
-    if let Err(error) = window.with_webview(|webview| {
-        if !crate::platform::disable_peer_connections(webview.inner()) {
-            tracing::warn!("this WebKit has no switch to turn WebRTC off");
-        }
-        if !crate::platform::disable_fraudulent_website_warnings(webview.inner()) {
-            tracing::warn!("could not turn WebKit's fraudulent-website warnings off");
-        }
-    }) {
+    // The engine's own preferences, which only macOS sets
+    // (docs/architecture.md §5).
+    if let Err(error) =
+        window.with_webview(|webview| platform::shell().set_webview_preferences(&webview))
+    {
         tracing::warn!(%error, "could not reach the webview to set its preferences");
     }
 

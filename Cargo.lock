@@ -2384,6 +2384,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
+ "zbus",
 ]
 
 [[package]]

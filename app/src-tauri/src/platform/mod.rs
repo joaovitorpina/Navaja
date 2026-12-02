@@ -1,4 +1,8 @@
-//! OS-specific shell behaviour, one module per OS (docs/architecture.md §1).
+//! OS-specific shell behaviour behind [`ShellPlatform`], one implementation
+//! per OS, sharing code within the Unix family (docs/architecture.md §1).
+//! The rest of the app reaches OS behaviour only through [`shell`].
+
+use tauri::webview::PlatformWebview;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -10,16 +14,45 @@ mod unix;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::tray_available;
+use linux::Linux as Current;
 #[cfg(target_os = "macos")]
-pub use macos::{disable_fraudulent_website_warnings, disable_peer_connections};
-#[cfg(unix)]
-pub use unix::is_elevated;
+use macos::MacOs as Current;
 #[cfg(windows)]
-pub use windows::is_elevated;
+use windows::Windows as Current;
 
-/// Windows and macOS always have a tray.
-#[cfg(not(target_os = "linux"))]
-pub fn tray_available() -> bool {
-    true
+/// What the shell asks of the OS it runs on.
+pub trait ShellPlatform: Sync {
+    /// Running as administrator (Windows) or root (Unix), which Navaja never
+    /// needs.
+    fn is_elevated(&self) -> bool;
+
+    /// Whether a tray icon can be created at all. Windows and macOS always
+    /// have a tray.
+    fn tray_available(&self) -> bool {
+        true
+    }
+
+    /// Whether the desktop shows tray icons, so that a hidden window can be
+    /// reached again from the tray. Windows and macOS always have a tray, so
+    /// only Linux checks, for a registered StatusNotifier host. The answer is
+    /// cached for the life of the process.
+    fn tray_host_registered(&self) -> bool {
+        true
+    }
+
+    /// Starts [`Self::tray_host_registered`] off the calling thread, so that
+    /// whatever asks first finds the answer ready. Nothing to do where there
+    /// is no check.
+    fn start_tray_host_check(&'static self) {}
+
+    /// Sets the webview engine's own preferences. Called once, on the main
+    /// thread, for the main window's webview. Only macOS sets any.
+    fn set_webview_preferences(&self, _webview: &PlatformWebview) {}
+}
+
+static SHELL: Current = Current::new();
+
+/// The shell platform of the OS Navaja runs on.
+pub fn shell() -> &'static impl ShellPlatform {
+    &SHELL
 }

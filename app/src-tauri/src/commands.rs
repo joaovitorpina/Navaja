@@ -19,6 +19,7 @@ use serde::Serialize;
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 
+use crate::platform::ShellPlatform;
 use crate::settings::{Settings, Theme};
 use crate::state::AppState;
 
@@ -39,7 +40,7 @@ pub fn app_info_value() -> AppInfo {
         name: "Navaja".to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         spec_version: navaja_core::SPEC_VERSION,
-        elevated: crate::platform::is_elevated(),
+        elevated: crate::platform::shell().is_elevated(),
     }
 }
 
