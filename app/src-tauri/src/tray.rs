@@ -67,11 +67,13 @@ fn menu_action(id: &str) -> Option<MenuAction> {
         SEARCH => Some(MenuAction::Open(Request {
             tool: None,
             palette: true,
+            ..Request::default()
         })),
         _ => id.strip_prefix(TOOL).map(|tool| {
             MenuAction::Open(Request {
                 tool: Some(tool.to_owned()),
                 palette: false,
+                ..Request::default()
             })
         }),
     }
@@ -357,6 +359,7 @@ mod tests {
             let Some(MenuAction::Open(Request {
                 tool: Some(tool),
                 palette: false,
+                activation_token: None,
             })) = menu_action(id)
             else {
                 panic!("{id} does not open a tool");
@@ -379,6 +382,7 @@ mod tests {
             Some(MenuAction::Open(Request {
                 tool: None,
                 palette: true,
+                ..Request::default()
             }))
         );
         // Ids the menu never sets, a bare tool id among them.

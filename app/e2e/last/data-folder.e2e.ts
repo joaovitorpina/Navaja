@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { $, browser, expect } from '@wdio/globals';
 import { accepting, dataFolderRecord, port } from '../wdio.conf';
-import { goHome } from '../support/app';
+import { appLog, goHome } from '../support/app';
 
 // Roadmap §2: the webview data folder holds no input text. This spec enters
 // a fresh canary into every text field the app has, then quits the app the
@@ -116,18 +116,6 @@ async function until(condition: () => Promise<boolean> | boolean, what: string):
   while (!(await condition())) {
     if (Date.now() > deadline) throw new Error(`${what} within 30 s`);
     await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-}
-
-/** The app's own log lines (NAVAJA_APP_DIR/logs), to see how it quit. */
-function appLog(appDir: string): string {
-  const logs = join(appDir, 'logs');
-  try {
-    return readdirSync(logs)
-      .map((file) => readFileSync(join(logs, file), 'utf8'))
-      .join('');
-  } catch {
-    return '';
   }
 }
 
