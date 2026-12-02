@@ -38,7 +38,7 @@ Navaja/
 │   ├── src/shell/        Shell · Sidebar · CommandPalette · ToolHost · Home · SettingsView · AboutView · OpenLogsButton · dialogs
 │   ├── src/generic/      GeneratorView · TransformView · OptionControl · OutputView (one renderer per OutputKind)
 │   ├── src/editor/       CodeMirror 6 {@attach} + size thresholds
-│   ├── e2e/              wdio.conf.ts · strace-guard.sh (Linux) · data-folder-check.mjs · support/ · specs/{launch,smoke,single-instance,egress,json,ports}.e2e.ts · last/data-folder.e2e.ts
+│   ├── e2e/              wdio.conf.ts · strace-guard.sh (Linux) · data-folder-check.mjs · support/{app,screenshot}.ts · specs/{launch,smoke,single-instance,egress,uuid,json,ports}.e2e.ts · last/data-folder.e2e.ts
 │   ├── eslint/           config.js (ESLint) · view-imports.js (the custom-view import allowlist, §4) · view-files.js (what tools/ may hold, §4) · their tests
 │   └── src-tauri/        crate navaja · features: default [docker], updater (M6), e2e
 │       ├── tauri.conf.json · tauri.release.conf.json (updater artifacts + pubkey) · e2e.conf.json
@@ -48,7 +48,7 @@ Navaja/
 ├── xtask/                check · acl · tool-gate · bindings · licenses · icons · notices · capture-ports · measure · verify-release · manifests
 ├── assets/brand/         navaja.svg · tray-template.svg · tray-color.svg · GUIDELINES.md
 ├── packaging/            winget / scoop / homebrew templates · dryrun.json (scratch repo only)
-├── scripts/              check-eol.sh · check-identifiers.sh · check-fixture-secrets.sh (CI) · advisories/ (advisories.yml) · spikes/ (spikes.yml)
+├── scripts/              check-eol.sh · check-identifiers.sh · check-fixture-secrets.sh (CI) · cloud-setup.sh · cloud-e2e.sh · cloud-node.sh (Linux cloud sessions) · advisories/ (advisories.yml) · spikes/ (spikes.yml)
 └── docs/                 adr/ · architecture.md · roadmap.md · spikes.md · manual-qa.md · adding-a-tool.md · install.md · privacy.md · wayland-shortcut.md · release.md
 ```
 

@@ -8,11 +8,12 @@
 // that same process. launch.e2e.ts checks the window the app opened on, so it
 // runs first; every other spec resets the route itself. last/data-folder.e2e.ts
 // quits the app, so it runs last.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { screenshot, screenshotDir, slug } from './support/screenshot';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const exe = process.platform === 'win32' ? 'navaja.exe' : 'navaja';
@@ -62,6 +63,9 @@ if (!process.env.WDIO_WORKER_ID) {
   // A fresh settings/log directory, even over one the developer exported, so
   // tests never touch real ones.
   process.env.NAVAJA_APP_DIR = mkdtempSync(join(tmpdir(), 'navaja-e2e-'));
+
+  // Only this run's screenshots, so none from an earlier run can pass for it.
+  rmSync(screenshotDir, { recursive: true, force: true });
 }
 
 export const config: WebdriverIO.Config = {
@@ -101,6 +105,17 @@ export const config: WebdriverIO.Config = {
   // these builds leave out, and it would wait 5 s for it each time.
   before: async (_capabilities, _specs, browser) => {
     await browser.switchToWindow(await browser.getWindowHandle());
+  },
+  // A failed test leaves a picture of what the app showed. After the
+  // data-folder spec has quit the app there is no page to capture, so a
+  // screenshot that fails only warns and never hides the test's own error.
+  afterTest: async (test, _context, { passed }) => {
+    if (passed) return;
+    try {
+      await screenshot(`failed-${slug(test.parent)}-${slug(test.title)}`);
+    } catch (error) {
+      console.warn(`no screenshot of the failed test "${test.title}": ${String(error)}`);
+    }
   },
   logLevel: 'warn',
   framework: 'mocha',
