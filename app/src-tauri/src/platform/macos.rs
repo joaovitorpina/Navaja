@@ -5,6 +5,38 @@ use std::ffi::c_void;
 use objc2::msg_send;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::sel;
+use tauri::webview::PlatformWebview;
+
+use super::ShellPlatform;
+
+/// macOS: a tray (the menu bar) is always there.
+pub struct MacOs;
+
+impl MacOs {
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+impl ShellPlatform for MacOs {
+    fn is_elevated(&self) -> bool {
+        super::unix::is_elevated()
+    }
+
+    /// WebKit skips the guard script in `srcdoc` frames, so WebRTC is also
+    /// switched off in the engine; and the fraudulent-website warnings are
+    /// off, which the app's own pages never need, so that WebKit has no
+    /// reason to ask the system's Safe Browsing service about them (unproven
+    /// on CI; ADR 0003). docs/architecture.md §5.
+    fn set_webview_preferences(&self, webview: &PlatformWebview) {
+        if !disable_peer_connections(webview.inner()) {
+            tracing::warn!("this WebKit has no switch to turn WebRTC off");
+        }
+        if !disable_fraudulent_website_warnings(webview.inner()) {
+            tracing::warn!("could not turn WebKit's fraudulent-website warnings off");
+        }
+    }
+}
 
 /// The `WKPreferences` of the window's `WKWebView`, which every document the
 /// webview creates from now on reads.
@@ -34,7 +66,7 @@ unsafe fn preferences<'a>(wk_webview: *mut c_void) -> Option<&'a AnyObject> {
 /// The switch is `WKPreferences`' private `_setPeerConnectionEnabled:`, the
 /// same kind of private preference wry sets for the inspector. It is checked
 /// with `respondsToSelector:` first, so a WebKit without it changes nothing.
-pub fn disable_peer_connections(wk_webview: *mut c_void) -> bool {
+fn disable_peer_connections(wk_webview: *mut c_void) -> bool {
     // SAFETY: `wk_webview` comes from `with_webview` on the main thread (see
     // `preferences`). The messages are `respondsToSelector:` (a selector in,
     // a BOOL out) and the setter just confirmed to exist, with a BOOL.
@@ -61,7 +93,7 @@ pub fn disable_peer_connections(wk_webview: *mut c_void) -> bool {
 ///
 /// `fraudulentWebsiteWarningEnabled` is public API (macOS 10.15 and later)
 /// and on by default.
-pub fn disable_fraudulent_website_warnings(wk_webview: *mut c_void) -> bool {
+fn disable_fraudulent_website_warnings(wk_webview: *mut c_void) -> bool {
     // SAFETY: `wk_webview` comes from `with_webview` on the main thread (see
     // `preferences`). The setter is public on every macOS Navaja runs on,
     // and takes a BOOL.

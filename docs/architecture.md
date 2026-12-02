@@ -11,7 +11,7 @@ This describes the v1 design accepted in [ADR 0001](adr/0001-stack.md): Tauri 2 
 - **The webview** renders data and sends intents. It has no network, filesystem, dialog or shell permission.
 - **Tools are pure and synchronous** (JSON in, JSON out). They never print, prompt, start a runtime, open a connection or receive a file path. In v1, text tools take pasted text; file input and output come after v1.
 - **Generic commands** serve every tool. `UiSpec` renders every text tool. Navigation, search and tray entries all come from `list_tools()`.
-- **OS-specific code sits behind traits**, one module per OS, or per OS family where Linux and macOS share the code: `navaja_ports::Platform` and the app's `ShellPlatform`. `ShellPlatform` arrives with close behaviour in roadmap M2b, item 1; until then the app's `platform/` modules hold free functions.
+- **OS-specific code sits behind traits**, one module per OS, or per OS family where Linux and macOS share the code: `navaja_ports::Platform` and the app's `ShellPlatform`.
 
 ## 2. Repository layout
 
@@ -282,6 +282,8 @@ Rust never runs a destructive action from argv.
   - Windows asks once whether to go to the tray or quit.
   - macOS hides the window. Dock reopen shows it, Cmd+Q quits, and the menu gains "Settings… ⌘,".
   - Linux hides only when a StatusNotifier host is registered, using a cached zbus check with a 200 ms timeout. Otherwise closing quits.
+    - **The check** (`platform/linux.rs`) reads the `org.kde.StatusNotifierWatcher` watcher's `IsStatusNotifierHostRegistered` property on the session bus. No session bus, no watcher, an error or no answer within 200 ms all mean no host. It starts at launch on a thread of its own, so its wait never delays the window, and logs its result once, as `registered` with nothing else from D-Bus, which spike S2.4 reads on each desktop.
+    - **Kept for the life of the process:** the answer is never refreshed. Turning a host on after launch (GNOME's AppIndicator extension, say) takes effect at the next launch, and until then closing quits, as everywhere in M2a. Turning one off after launch can leave the window hidden with no icon, and a second launch shows it again.
 - **Hide policy (S2.5):** if destroying the webview saves at least 50 MB on Windows and a cold show takes at most 500 ms at the median, the policy is hybrid. The webview stays warm for 5 minutes after hiding and is then destroyed. Otherwise it always stays warm.
 - **Tray menu:**
   - Open Navaja;

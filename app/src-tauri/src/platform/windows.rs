@@ -6,8 +6,25 @@ use windows_sys::Win32::Security::{
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
+use super::ShellPlatform;
+
+/// Windows: a tray is always there.
+pub struct Windows;
+
+impl Windows {
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+impl ShellPlatform for Windows {
+    fn is_elevated(&self) -> bool {
+        is_elevated()
+    }
+}
+
 /// Running with an elevated (administrator) token. Navaja never needs it.
-pub fn is_elevated() -> bool {
+fn is_elevated() -> bool {
     let mut token: HANDLE = std::ptr::null_mut();
     // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing;
     // `token` is a valid out-pointer for the duration of the call.

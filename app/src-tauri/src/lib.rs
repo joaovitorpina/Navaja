@@ -13,6 +13,8 @@ use std::sync::Arc;
 use navaja_core::Registry;
 use tauri::{AppHandle, Runtime};
 
+use crate::platform::ShellPlatform;
+
 mod args;
 mod clipboard;
 mod commands;
@@ -72,7 +74,7 @@ pub fn run() -> Result<i32, StartError> {
 
     let args = args::parse(std::env::args_os());
     // Root on any Unix. An elevated Windows start only gets the banner.
-    let is_root = cfg!(unix) && platform::is_elevated();
+    let is_root = cfg!(unix) && platform::shell().is_elevated();
     if let Some(refusal) = args::root_refusal(&args, is_root) {
         return Err(StartError(refusal.to_owned()));
     }
@@ -81,6 +83,9 @@ pub fn run() -> Result<i32, StartError> {
         let _ = paths::ensure_private_dir(dir);
     }
     let logs = logging::init(app_dir.as_deref());
+    // Linux: whether the desktop shows tray icons, asked now and off the main
+    // thread, so its wait never delays the window (docs/architecture.md §5).
+    platform::shell().start_tray_host_check();
 
     // Tool metadata is validated by registry_test in CI; a failure here is a
     // build defect, reported once and fatal.
@@ -158,7 +163,7 @@ pub fn run() -> Result<i32, StartError> {
                 }
                 // Some Linux desktops have no tray host or no appindicator
                 // library; the app works without a tray.
-                if !platform::tray_available() {
+                if !platform::shell().tray_available() {
                     tracing::warn!("no tray icon: no appindicator library");
                 } else if let Err(error) = tray::create(app.handle(), &state, &tray_tools) {
                     tracing::warn!(%error, "no tray icon");
