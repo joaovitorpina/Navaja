@@ -132,6 +132,32 @@ expect_calls '^issue list ' 1
 expect_calls '^(issue (comment|create)|label) ' 0
 expect_output 'would open one'
 
+# bundle.yml reports through the same script with CHECK=bundle: its own
+# label and title, so its issue and the advisories one never meet.
+bundle_title='The weekly bundle build is failing'
+q_bundle_title=$(printf '%q' "$bundle_title" | sed 's/\\/\\\\/g')
+
+run_case 'CHECK=bundle, no open issue: creates the bundle label and issue' \
+  "12\t$title\n" "$label\n" CHECK=bundle
+expect_calls '^issue list .*--state open --label bundle ' 1
+expect_calls '^label create bundle ' 1
+expect_calls "^issue create .*--title $q_bundle_title --label bundle --body .*$on_main$url" 1
+expect_calls '^issue comment ' 0
+
+run_case 'CHECK=bundle, open bundle issue: comments on it' \
+  "21\t$bundle_title\n" "bundle\n" CHECK=bundle
+expect_calls "^issue comment 21 .*$on_main$url" 1
+expect_calls '^issue create ' 0
+
+echo 'CHECK unknown: fails before calling gh'
+: >"$work/calls"
+if env PATH="$work/bin:$PATH" STUB_DIR="$work" GH_REPO=example/repo \
+  RUN_URL=https://example.invalid/runs/42 GITHUB_REF_NAME=main CHECK=nope \
+  bash "$script" >"$work/out" 2>&1; then
+  fail 'issue.sh passed with an unknown CHECK'
+fi
+expect_calls '.' 0
+
 # The guards: an issue without the run's link is no use, and one that does
 # not name the branch could read as main failing when it is not.
 echo 'RUN_URL missing: fails before calling gh'
