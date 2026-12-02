@@ -1,11 +1,14 @@
 //! The privacy canary (docs/roadmap.md, "On every PR"): at `trace` level,
 //! text sent to a run, including a tool's panic message and error message,
-//! never reaches the log or crash files.
+//! never reaches the log files, the crash files or stderr.
 //!
 //! Its own test binary, because the panic hook and the log subscriber are
-//! process-wide.
+//! process-wide. The canary runs happen in child copies of this binary
+//! (`canary_runs`, selected by `CHILD_ENV`), so that the parent test can read
+//! their stderr: in this process, stderr is the test harness's.
 
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
 use std::sync::Arc;
 
 use navaja_core::{
@@ -20,6 +23,14 @@ use serde_json::json;
 const CANARY: &str = "NAVAJA-CANARY-3f9c";
 /// The canary in the id grammar, so it passes the id shape checks.
 const CANARY_ID: &str = "navaja_canary_3f9c";
+
+/// Set in a child copy of this binary to the mode its canary runs use.
+const CHILD_ENV: &str = "NAVAJA_PRIVACY_CHILD";
+/// With an app directory: the log goes to its file, echoed to stderr in
+/// debug builds, and a panic leaves a crash file.
+const WITH_APP_DIR: &str = "with-app-dir";
+/// With no app directory: the log goes only to stderr, in every build.
+const NO_APP_DIR: &str = "no-app-dir";
 
 const ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 12h16"/></svg>"#;
 
@@ -106,12 +117,25 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// The canary runs, in a child process that `canary_never_reaches_logs_crash_files_or_stderr`
+/// starts. Run directly, without `CHILD_ENV`, it does nothing.
 #[test]
-fn canary_input_never_reaches_logs_or_crash_files() {
-    let dir = std::env::temp_dir().join(format!("navaja-privacy-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    install_crash_hook(Some(dir.clone()));
-    let logs = init_logging(Some(&dir), "trace");
+fn canary_runs() {
+    let Ok(mode) = std::env::var(CHILD_ENV) else {
+        return;
+    };
+    let app_dir = match mode.as_str() {
+        WITH_APP_DIR => {
+            Some(std::env::temp_dir().join(format!("navaja-privacy-{}", std::process::id())))
+        }
+        NO_APP_DIR => None,
+        other => panic!("unknown {CHILD_ENV} mode {other:?}"),
+    };
+    if let Some(dir) = &app_dir {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    install_crash_hook(app_dir.clone());
+    let logs = init_logging(app_dir.as_deref(), "trace");
 
     let mut tools = navaja_tools::all();
     tools.push(Arc::new(Canary));
@@ -161,6 +185,9 @@ fn canary_input_never_reaches_logs_or_crash_files() {
     }
     assert!(joined.is_err());
 
+    let Some(dir) = app_dir else {
+        return;
+    };
     let files = files_under(&dir);
     let crash_files = files
         .iter()
@@ -188,4 +215,62 @@ fn canary_input_never_reaches_logs_or_crash_files() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test reruns its own binary to read the canary runs' stderr; no tool starts a process here"
+)]
+fn run_child(mode: &str) -> Output {
+    let exe = std::env::current_exe().expect("the test binary's path");
+    Command::new(exe)
+        .args(["canary_runs", "--exact", "--nocapture", "--test-threads=1"])
+        .env(CHILD_ENV, mode)
+        .output()
+        .expect("start a child copy of the test binary")
+}
+
+#[test]
+fn canary_never_reaches_logs_crash_files_or_stderr() {
+    for mode in [WITH_APP_DIR, NO_APP_DIR] {
+        let output = run_child(mode);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success(),
+            "{mode}: the canary runs failed ({})\nstdout:\n{stdout}\nstderr:\n{stderr}",
+            output.status
+        );
+        // The child ran the canary runs, not an empty filter.
+        assert!(
+            stdout.contains("test canary_runs ... ok"),
+            "{mode}: canary_runs did not run\nstdout:\n{stdout}"
+        );
+        // The capture holds the trace log, so an empty one cannot pass. With an
+        // app directory, only debug builds echo the log to stderr.
+        if mode == NO_APP_DIR || cfg!(debug_assertions) {
+            for line in [
+                r#"code="canary.failed""#,
+                "tool=uuid action=<unknown>",
+                "panic (payload withheld)",
+            ] {
+                assert!(
+                    stderr.contains(line),
+                    "{mode}: stderr lacks {line:?}\nstderr:\n{stderr}"
+                );
+            }
+        }
+        for canary in [CANARY, CANARY_ID] {
+            let needle = canary.to_lowercase();
+            let hits: Vec<&str> = stderr
+                .lines()
+                .filter(|line| line.to_lowercase().contains(&needle))
+                .collect();
+            assert!(
+                hits.is_empty(),
+                "{mode}: stderr contains {canary}:\n{}",
+                hits.join("\n")
+            );
+        }
+    }
 }
