@@ -3,11 +3,14 @@
   // TransformSpec: the modes, each mode's options, the input in the editor,
   // and the outputs. A live spec runs 150 ms after the last change while the
   // input is in the editor's language band (up to 1 MiB); larger input, or a
-  // spec that isn't live, runs from Run (architecture §6).
+  // spec that isn't live, runs from Run (architecture §6). A destructive mode
+  // runs only after ConfirmDialog, and never live (the registry keeps live
+  // specs free of them).
   import { onMount, untrack } from 'svelte';
   import type { ToolError } from '$bindings/ToolError';
   import type { ToolMeta } from '$bindings/ToolMeta';
   import type { TransformSpec } from '$bindings/TransformSpec';
+  import ConfirmDialog from '$lib/ConfirmDialog.svelte';
   import { t } from '$lib/i18n';
   import { type Run, type ToolInput, type ToolOutput, isToolOutput, runTool } from '$lib/ipc';
   import InputEditor from '../editor/InputEditor.svelte';
@@ -36,17 +39,19 @@
   let form = $state<HTMLFormElement>();
   let current: Run | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // A destructive run waiting on the dialog: its input and the Run that asked.
+  let asking = $state(false);
+  let pending: string | null = null;
+  let asker = $state.raw<HTMLElement | null>(null);
 
   const formId = $derived(`transform-${meta.id}`);
   const options = $derived(
     spec.options.filter((o) => o.modes.length === 0 || o.modes.includes(mode)),
   );
   const action = $derived(meta.actions.find((a) => a.id === mode));
-  // Destructive modes need the confirmation dialog (#59), which doesn't exist
-  // yet, so they never run from here. The registry already keeps live specs
-  // free of them.
-  const blocked = $derived(action?.destructive ?? false);
-  const live = $derived(spec.live && band === 'language' && !blocked);
+  const actionLabel = $derived(t(`tool.${meta.id}.action.${mode}`, action?.label ?? mode));
+  const destructive = $derived(action?.destructive ?? false);
+  const live = $derived(spec.live && band === 'language' && !destructive);
 
   /** The current mode's option values, a plain snapshot (they are primitives). */
   function modeValues(): ToolInput {
@@ -60,7 +65,6 @@
 
   function run(input: string) {
     clearTimeout(timer);
-    if (blocked) return;
     void current?.cancel();
     const started = runTool(meta.id, mode, { ...modeValues(), input });
     current = started;
@@ -81,10 +85,26 @@
     });
   }
 
-  /** Run, from the button or the editor: shows the options' errors instead of running. */
-  function runNow(input: string) {
+  /**
+   * Run, from the button or the editor: shows the options' errors instead of
+   * running, and asks first for a destructive mode. `from` is the Run that
+   * was pressed, where focus goes back after the dialog.
+   */
+  function runNow(input: string, from: HTMLElement | null) {
     if (form && !form.reportValidity()) return;
-    run(input);
+    if (!destructive) {
+      run(input);
+      return;
+    }
+    pending = input;
+    asker = from;
+    asking = true;
+  }
+
+  function confirmed() {
+    const input = pending;
+    pending = null;
+    if (input !== null) run(input);
   }
 
   // A live run follows every change of input, mode or option. Empty input
@@ -128,7 +148,7 @@
   bind:this={form}
   onsubmit={(e) => {
     e.preventDefault();
-    if (band === 'language') run(text);
+    if (band === 'language') runNow(text, e.submitter);
   }}
 >
   {#if spec.modes.length > 1}
@@ -166,32 +186,33 @@
     bind:band
     onchange={(next) => (text = next)}
     onrun={runNow}
-    canRun={!blocked}
   />
 </div>
-{#if band === 'language' && (!spec.live || blocked)}
+{#if band === 'language' && !live}
   <div>
     <button
       type="submit"
       form={formId}
       class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
       aria-busy={running}
-      disabled={blocked}
-      aria-describedby={blocked ? `confirm-${meta.id}` : undefined}
     >
       {t('shell.editor.run', 'Run')}
     </button>
   </div>
 {/if}
 
-{#if blocked}
-  <p id="confirm-{meta.id}" class="text-sm text-muted">
-    {t(
-      'shell.confirm_unavailable',
-      'This action needs a confirmation step that this version of Navaja doesn’t have yet.',
-    )}
-  </p>
-{/if}
+<ConfirmDialog
+  bind:open={asking}
+  title={t('shell.confirm.title', 'Run this action?')}
+  description={t(
+    'shell.confirm.destructive',
+    'It can change or delete things outside Navaja, and it may not be possible to undo it.',
+  )}
+  confirmLabel={actionLabel}
+  returnFocus={asker}
+  onconfirm={confirmed}
+  oncancel={() => (pending = null)}
+/>
 
 {#if error}
   <p role="alert" class="text-sm text-danger">{t(`error.${error.code}`, error.message)}</p>

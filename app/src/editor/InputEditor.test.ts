@@ -60,8 +60,9 @@ describe('InputEditor', () => {
 
     view.dispatch({ changes: { from: 0, insert: 'z' }, userEvent: 'input.type' });
     expect(onchange).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Run' }));
-    expect(onrun).toHaveBeenCalledWith('z' + text);
+    const run = screen.getByRole('button', { name: 'Run' });
+    await fireEvent.click(run);
+    expect(onrun).toHaveBeenCalledWith('z' + text, run);
   });
 
   it('drops language support when the text grows past 1 MiB, and gets it back', async () => {

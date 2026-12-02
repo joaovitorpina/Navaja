@@ -4,6 +4,7 @@
 // in docs/architecture.md §4, and app/eslint/view-imports.js enforces it.
 import type { ToolMeta } from '$bindings/ToolMeta';
 
+export { default as ConfirmDialog } from '../ConfirmDialog.svelte';
 export { default as CopyButton } from '../CopyButton.svelte';
 export { default as ToolIcon } from '../ToolIcon.svelte';
 export { OUTPUT_ATTRIBUTE } from '../copy';
