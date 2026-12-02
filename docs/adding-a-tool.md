@@ -56,7 +56,7 @@ A complete `Transform` tool with two modes and one option. With the icon above a
 //! that start each line.
 
 use navaja_core::{
-    ActionMeta, Category, Control, Ctx, ErrorCode, InputSpec, OptionSpec, OutputKind, OutputSpec,
+    ActionMeta, Category, Control, Ctx, InputSpec, OptionSpec, OutputKind, OutputSpec,
     SPEC_VERSION, Tool, ToolError, ToolId, ToolMeta, TransformSpec, UiSpec, Value, typed,
 };
 use serde::Deserialize;
@@ -66,11 +66,10 @@ pub(crate) const TOOL: MyTool = MyTool;
 
 pub(crate) struct MyTool;
 
-// One const per value, shared by the spec, serde and the bounds check.
+// One const per value, shared by the spec and serde.
 const MIN_WIDTH: u32 = 0;
 const MAX_WIDTH: u32 = 16;
 const DEFAULT_WIDTH: u32 = 2;
-const WIDTH_OUT_OF_RANGE: ErrorCode = ErrorCode::from_static("my_tool.width_out_of_range");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)] // unknown keys are an error, not ignored
@@ -128,11 +127,7 @@ impl Tool for MyTool {
 
     fn invoke(&self, action: &str, input: Value, ctx: &Ctx<'_>) -> Result<Value, ToolError> {
         let input: Input = typed(input)?; // never echoes the input in errors
-        if !(MIN_WIDTH..=MAX_WIDTH).contains(&input.width) {
-            let message = format!("Choose a width from {MIN_WIDTH} to {MAX_WIDTH}.");
-            return Err(ToolError::new(WIDTH_OUT_OF_RANGE, message)
-                .with_details(json!({ "min": MIN_WIDTH, "max": MAX_WIDTH })));
-        }
+        // The registry has already refused a width outside MIN_WIDTH..=MAX_WIDTH.
         ctx.check()?; // before any side effect; in long loops too
         let text = match action {
             "indent" => indent(&input.input, input.width),
@@ -223,7 +218,8 @@ Each `OptionSpec` becomes one key of the input object:
 | `Text { default, limit }` | a string; `limit` is its maximum length in characters | `default` within `limit` |
 
 - **What the view sends:** every option that applies to the current mode, starting at its default ([`options.ts`](../app/src/generic/options.ts)). Options for other modes are left out.
-- **Nothing clamps:** the registry checks the spec, never the values, and the view applies `min`, `max` and `limit` through HTML form validation only. `invoke` re-checks any bound it relies on (§4).
+- **The registry checks the bounds:** before `invoke`, `Registry::run` refuses an `Integer` outside `min..=max` and a `Text` longer than `limit` characters, for every option that applies to the action: all of a `Generator`'s, and a `Transform`'s whose `modes` is empty or holds the mode. The refusal is `core.invalid_input`, names the option by its label, never repeats the value, and carries `{ key, min, max }` or `{ key, limit }` in `details`. So `invoke` can rely on these bounds (§4).
+- **Nothing clamps:** a value out of bounds is refused, never moved into range. The view also applies `min`, `max` and `limit` through HTML form validation, so the generic views rarely send one; custom views and other callers can. HTML `maxlength` counts UTF-16 units, so for text outside the BMP the view stops earlier than the registry.
 - **Integer type:** deserialize into any integer type that holds `min..=max` (uuid uses `u32`). A number that doesn't fit the type fails `typed()` with `core.invalid_input`.
 - **Defaults:** each default lives twice, in the `Control` (what the view sends) and in the serde default (used when the key is missing: options outside the current mode, and tests that send `{}`). Nothing checks that the two agree, so tie them together:
   - `Integer`: one const for both, like `DEFAULT_WIDTH` above.
@@ -271,17 +267,17 @@ These are enforced by lints, cargo-deny, `registry_test.rs` and review:
 - **Pure and synchronous.**
   - Never print, prompt, start an async runtime or open a connection.
   - Never take a file path; v1 text tools work on pasted text.
-- **Errors carry stable codes:** `<id>.<snake_case>`, or `core.invalid_input` (from `typed()`) and `core.cancelled` (from `ctx.check()`). Diagnostics use `<id>.*` codes.
-  - Write each code as an `ErrorCode::from_static("<id>.<name>")` literal, spelled exactly so, in a const like `WIDTH_OUT_OF_RANGE` above. `registry_test.rs` finds codes by searching your folder for that text; a code built any other way is checked only when it comes back through the registry in a debug build (`run_single` in a test, or `pnpm dev`).
+- **Errors carry stable codes:** `<id>.<snake_case>`, or `core.invalid_input` (from `typed()`, and from the registry's bounds check) and `core.cancelled` (from `ctx.check()`). Diagnostics use `<id>.*` codes.
+  - Write each code as an `ErrorCode::from_static("<id>.<name>")` literal, spelled exactly so, in a const such as `const NOT_JSON: ErrorCode = ErrorCode::from_static("my_tool.not_json");`. `registry_test.rs` finds codes by searching your folder for that text; a code built any other way is checked only when it comes back through the registry in a debug build (`run_single` in a test, or `pnpm dev`).
   - Build the error with `ToolError::new(CODE, message)`, adding `.with_details(json!({ … }))` for structured facts such as ranges and positions.
   - The message is an English fallback that **never repeats the input**: no "invalid token `eyJ…`".
 - **Parse input with `typed()`** on a `#[serde(deny_unknown_fields)]` struct. Never use maps keyed by user content.
-- **Re-check option bounds in `invoke`.** An integer outside `min..=max` or a text longer than `limit` can still arrive. Return your own code with the bounds in `details`, as uuid does with `uuid.count_out_of_range` and `{ min, max }`.
+- **Rely on the declared bounds; check the rest yourself.** The registry checks `Integer` bounds and `Text` limits in one place (§3), so every tool gets them and none can forget, and the spec stays their single source: don't repeat that check in `invoke`. It checks nothing else. `typed()` refuses wrong types and unknown keys, and anything more your tool needs, such as a bound that depends on another option or the shape of a text, is yours: return your own code with the facts in `details`. Only a direct call to `invoke` skips the registry; the app never makes one, and `registry_test.rs` does only with its junk input.
 - **Call `ctx.check()` before any side effect** and periodically in long loops (uuid checks every 1,024 items).
 - **`registry_test.rs` probes every action:**
   - **Junk input:** it calls `invoke` directly with a cancelled `Ctx` and `{"__navaja_probe__": true}`, and expects `core.invalid_input` or `core.cancelled`. With `deny_unknown_fields`, `typed()` refuses the probe first, so checks that return `<id>.*` codes may come before `ctx.check()`, as in uuid.
   - **View inputs:** through the registry, it sends every applicable option at its default, plus `input: ""` for a `Transform`. The defaults may not fail with `core.invalid_input`, `core.invalid_output` or `core.panicked`, and a `Generator` without capabilities must succeed with them.
-  - **Option values:** then, one at a time, each choice, both toggle values and both integer bounds. None may fail with `core.invalid_input`.
+  - **Option values:** then, one at a time, each choice, both toggle values and both integer bounds. None may fail with `core.invalid_input`, `core.invalid_output` or `core.panicked`.
 - **No secrets in logs.** Tools don't log. The shell logs only the tool id, action, duration and error code.
 - **Dependencies** go in [`tools/Cargo.toml`](../tools/Cargo.toml), never in the root `Cargo.toml`: `tool-gate` rejects any change to it.
   - **Already there:** `navaja-core`, `serde`, `serde_json`, `uuid`.
@@ -332,8 +328,10 @@ use super::TOOL;
 fn indents_every_line_and_bounds_the_width() {
     let out = run_single(TOOL, "indent", json!({ "input": "a\nb", "width": 4 })).unwrap();
     assert_eq!(out["text"], "    a\n    b");
+    // The registry refuses a width outside the Integer control's bounds.
     let error = run_single(TOOL, "indent", json!({ "input": "a", "width": 17 })).unwrap_err();
-    assert_eq!(error.code.as_str(), "my_tool.width_out_of_range");
+    assert_eq!(error.code.as_str(), "core.invalid_input");
+    assert_eq!(error.details, Some(json!({ "key": "width", "min": 0, "max": 16 })));
 }
 
 #[test]

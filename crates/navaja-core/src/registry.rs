@@ -133,7 +133,11 @@ impl Registry {
         rank(query, self.metas())
     }
 
-    /// Runs a declared action. Panics become `core.panicked`; the panic
+    /// Runs a declared action. Before `invoke`, every option that applies to
+    /// the action is checked against its declared bounds: an `Integer`
+    /// outside `min..=max` or a `Text` longer than `limit` characters is
+    /// refused with `core.invalid_input`, so a tool can rely on them. Panics
+    /// become `core.panicked`; the panic
     /// payload is never returned, because it may contain input. The host must
     /// also install a panic hook that never prints the payload: the default
     /// hook writes it to stderr before `catch_unwind` recovers.
@@ -152,6 +156,7 @@ impl Registry {
         if entry.meta.action(action).is_none() {
             return Err(ToolError::unknown_action(id, action));
         }
+        check_option_values(&entry.meta, action, &input)?;
         let ctx = Ctx::new(
             env.cancel,
             env.progress,
@@ -399,6 +404,77 @@ fn check_outputs(outputs: &[OutputSpec], problem: &mut impl FnMut(String)) {
             _ => {}
         }
     }
+}
+
+/// The options the generic views send for `action`: every option of a
+/// `Generator`, and each `Transform` option whose `modes` is empty or holds
+/// the action. Custom views declare no options.
+fn applicable_options<'a>(
+    meta: &'a ToolMeta,
+    action: &'a str,
+) -> impl Iterator<Item = &'a OptionSpec> {
+    let options: &[OptionSpec] = match &meta.ui {
+        UiSpec::Transform(spec) => &spec.options,
+        UiSpec::Generator(spec) => &spec.options,
+        UiSpec::Custom { .. } | UiSpec::Unsupported => &[],
+    };
+    options
+        .iter()
+        .filter(move |o| o.modes.is_empty() || o.modes.iter().any(|m| m == action))
+}
+
+/// Refuses an `Integer` option outside `min..=max` and a `Text` option longer
+/// than `limit` characters, with the option key and its bounds in `details`.
+/// The message names the option by its label and never repeats the value.
+/// Values of the wrong type, and missing keys, are left to the tool's
+/// `typed()`, which refuses the first and defaults the second.
+fn check_option_values(meta: &ToolMeta, action: &str, input: &Value) -> Result<(), ToolError> {
+    let Some(object) = input.as_object() else {
+        return Ok(());
+    };
+    for option in applicable_options(meta, action) {
+        let Some(value) = object.get(&option.key) else {
+            continue;
+        };
+        match &option.control {
+            Control::Integer { min, max, .. } => {
+                // A u64 above i64::MAX is above every max (bounds are within
+                // ±(2^53-1)); a float or a string is typed()'s to refuse.
+                let outside = match value.as_i64() {
+                    Some(n) => n < *min || n > *max,
+                    None => value.as_u64().is_some(),
+                };
+                if outside {
+                    return Err(ToolError::invalid_input(format!(
+                        "{} must be between {min} and {max}.",
+                        option.label
+                    ))
+                    .with_details(serde_json::json!({
+                        "key": option.key,
+                        "min": min,
+                        "max": max,
+                    })));
+                }
+            }
+            Control::Text { limit, .. } => {
+                let too_long = value
+                    .as_str()
+                    .is_some_and(|text| text.chars().nth(*limit as usize).is_some());
+                if too_long {
+                    return Err(ToolError::invalid_input(format!(
+                        "{} can be at most {limit} characters long.",
+                        option.label
+                    ))
+                    .with_details(serde_json::json!({
+                        "key": option.key,
+                        "limit": limit,
+                    })));
+                }
+            }
+            Control::Toggle { .. } | Control::Choice { .. } | Control::Unsupported => {}
+        }
+    }
+    Ok(())
 }
 
 fn declared_outputs(meta: &ToolMeta) -> Option<&[OutputSpec]> {

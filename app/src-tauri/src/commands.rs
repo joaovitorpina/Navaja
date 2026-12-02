@@ -559,7 +559,7 @@ mod tests {
                 "uuid",
                 "generate",
                 serde_json::json!({ "count": 0 }),
-                "uuid.count_out_of_range",
+                "core.invalid_input",
             ),
             (
                 "uuid",
