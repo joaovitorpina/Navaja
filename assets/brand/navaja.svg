@@ -1,17 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- PLACEHOLDER app mark (M2a). The final mark is drawn in M2b following GUIDELINES.md:
-       a folding knife with its tools fanned out from one pivot. No cross, no shield. -->
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#1F2328"/>
-  <g transform="translate(330 700)">
-    <!-- pick -->
-    <path transform="rotate(-92)" d="M0 -14 L360 -14 L470 0 L360 14 L0 14 Z" fill="#9DA5AE"/>
-    <!-- screwdriver -->
-    <path transform="rotate(-64)" d="M0 -22 L380 -22 L432 -10 L432 10 L380 22 L0 22 Z" fill="#D0D7DE"/>
-    <!-- blade -->
-    <path transform="rotate(-36)" d="M0 -38 L430 -38 Q525 -30 575 8 L0 38 Z" fill="#F6F8FA"/>
-    <!-- handle -->
-    <rect transform="rotate(8)" x="-70" y="-62" width="600" height="124" rx="62" fill="#57606A"/>
-    <!-- pivot rivet -->
-    <circle r="36" fill="#D69E2E" stroke="#975A16" stroke-width="10"/>
+  <!-- Navaja app mark (GUIDELINES.md, "The mark"): a folding knife seen from the side,
+       four tools fanned from one pivot. Drawn on the 24-unit grid of the tray marks,
+       scaled 30x onto a steel-50 tile. Tools use steel tokens with a steel-900 outline,
+       the handle steel-600, the pivot rivet brass. -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="12"/>
+  <g transform="translate(152 152) scale(30)">
+    <g transform="translate(4.5 16.5)">
+      <!-- hook -->
+      <path transform="rotate(-94)" d="M0 -0.95 H10 Q12 -0.95 12 1.3 H10.6 Q10.6 0.95 10 0.95 H0 Z" fill="#D0D7DE" stroke="#1F2328" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- pick -->
+      <path transform="rotate(-68)" d="M0 -0.95 H10.8 L14 0 L10.8 0.95 H0 Z" fill="#9DA5AE" stroke="#1F2328" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- screwdriver -->
+      <path transform="rotate(-42)" d="M0 -0.95 H13.4 L15 -0.55 V0.55 L13.4 0.95 H0 Z" fill="#D0D7DE" stroke="#1F2328" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- blade -->
+      <path transform="rotate(-16)" d="M0 -1.4 H13.5 Q16.2 -1.3 17 0.2 Q14.5 1.8 11 1.8 L0 1.6 Z" fill="#E6E8EB" stroke="#1F2328" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- handle -->
+      <path transform="rotate(12)" d="M0.1 -2.7 H11.9 A2.7 2.7 0 0 1 11.9 2.7 H0.1 A2.7 2.7 0 0 1 0.1 -2.7 Z" fill="#57606A" stroke="#1F2328" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- pivot rivet -->
+      <circle r="1.6" fill="#D69E2E" stroke="#975A16" stroke-width="0.9"/>
+    </g>
   </g>
 </svg>
