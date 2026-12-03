@@ -26,7 +26,7 @@ Navaja/
 ├── .github/workflows/    ci · advisories · bundle · spikes · release · release-build
 ├── crates/
 │   ├── navaja-core/      Tool, ToolMeta, UiSpec, payload types, ToolError, Ctx, Registry, search::rank, sys::spawn_system
-│   ├── navaja-ports/     model · platform · gather · explain · render · kill · sys/{windows,linux,macos}/ · tests/{golden,fixtures,live.rs}
+│   ├── navaja-ports/     model · platform · gather · explain · render · kill · sys/{windows,linux,macos}/ · testing (FakePlatform) · tests/{golden,fixtures,live.rs}
 │   └── navaja-docker/    ContainerEngine over bollard 0.21 ("pipe" feature only) + local-only endpoint validator
 ├── tools/                crate navaja-tools, one folder per tool
 │   ├── lib.rs            register_tools! { … }   ← the one registration line per tool
