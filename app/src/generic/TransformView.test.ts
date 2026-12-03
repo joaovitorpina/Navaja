@@ -206,10 +206,10 @@ describe('TransformView', () => {
     await expectNoAxeViolations();
   });
 
-  it('never runs a destructive mode without a confirmation', async () => {
-    const calls = mockApp({});
-    const { meta, spec } = withSpec(
-      { live: false, modes: ['format', 'minify'] },
+  /** The fixture with Format destructive. */
+  const destructiveFormat = (live: boolean) =>
+    withSpec(
+      { live, modes: ['format', 'minify'] },
       {
         actions: [
           { id: 'format', label: 'Format', destructive: true },
@@ -217,15 +217,72 @@ describe('TransformView', () => {
         ],
       },
     );
-    render(TransformView, { meta, spec });
 
+  it('asks before a destructive mode runs: Cancel and Esc run nothing, Confirm runs once', async () => {
+    const calls = mockApp({ runResult: { ok: { result: '{}', summary: 'ran' } } });
+    const { meta, spec } = destructiveFormat(false);
+    render(TransformView, { meta, spec });
     type('{}');
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Run' });
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText(/needs a confirmation step/)).toBeTruthy();
+    const run = screen.getByRole<HTMLButtonElement>('button', { name: 'Run' });
+    expect(run.disabled).toBe(false);
+
+    run.focus();
+    await fireEvent.click(run);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Run this action?' });
+    expect(dialog.textContent).toContain('outside Navaja');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })),
+    );
     await expectNoAxeViolations();
-    await fireEvent.submit(button.form ?? button);
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(run));
+
+    await fireEvent.click(run);
+    await screen.findByRole('alertdialog');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await settle();
     expect(runs(calls)).toHaveLength(0);
+
+    await fireEvent.click(run);
+    // The confirm button names the mode it runs.
+    await fireEvent.click(await screen.findByRole('button', { name: 'Format' }));
+    expect(await screen.findByText('ran')).toBeTruthy();
+    expect(runs(calls)).toHaveLength(1);
+    expect(inputOf(runs(calls)[0])?.input).toBe('{}');
+    expect(runs(calls)[0]?.args.action).toBe('format');
+    await vi.waitFor(() => expect(document.activeElement).toBe(run));
+  });
+
+  it('never runs a destructive mode live, even in a live spec', async () => {
+    const calls = mockApp({ runResult: { ok: { result: '{}', summary: 'ran' } } });
+    const { meta, spec } = destructiveFormat(true);
+    render(TransformView, { meta, spec });
+    type('{}');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(runs(calls)).toHaveLength(0);
+    // Run stands in for the live run, and asks.
+    await fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(runs(calls)).toHaveLength(0);
+  });
+
+  it('asks before the editor’s Run starts a destructive mode over 1 MiB', async () => {
+    const calls = mockApp({ runResult: { ok: { result: '{}', summary: 'ran' } } });
+    const { meta, spec } = destructiveFormat(false);
+    render(TransformView, { meta, spec });
+    const large = 'x'.repeat(LANGUAGE_MAX_BYTES + 1);
+    editor().dispatch({ changes: { from: 0, insert: large }, userEvent: 'input.paste' });
+    // The editor's Run, which replaces the one under the editor.
+    await screen.findByText(/Large text/);
+    const run = screen.getByRole('button', { name: 'Run' });
+
+    await fireEvent.click(run);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Format' }));
+    await vi.waitFor(() => expect(runs(calls)).toHaveLength(1));
+    expect(runs(calls)[0]?.cmd).toBe('run_tool_raw');
+    await vi.waitFor(() => expect(document.activeElement).toBe(run));
   });
 
   it('cancels a pending run when the view goes away', async () => {

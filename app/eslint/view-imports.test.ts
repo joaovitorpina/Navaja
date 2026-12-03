@@ -86,6 +86,11 @@ tester.run('view-imports', rule, {
     { code: "import { innerWidth } from 'svelte/reactivity/window';", filename: TS },
     // The shell API and generated bindings.
     { code: "import { t, type ViewProps } from '$lib/view-kit';", filename: TS },
+    {
+      code: '<script lang="ts">\n  import { ConfirmDialog, t } from \'$lib/view-kit\';\n</script>\n',
+      filename: VIEW,
+      languageOptions: svelte,
+    },
     { code: "import type { ToolMeta } from '$bindings/ToolMeta';", filename: TS },
     { code: "import type { JsonValue } from '$bindings/serde_json/JsonValue';", filename: TS },
     // Every import form, with allowed specifiers.

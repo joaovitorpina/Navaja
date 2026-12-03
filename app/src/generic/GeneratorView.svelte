@@ -20,8 +20,9 @@
   let current: Run | null = null;
 
   const action = $derived(meta.actions.find((a) => a.id === spec.action));
-  // Destructive actions need the confirmation dialog, which doesn't exist yet
-  // (Rust rejects such generators too), so they never run from here.
+  // A generator runs on one click with no confirmation step, so Rust rejects a
+  // destructive generator action (architecture §3) and this view refuses one
+  // too, should it ever arrive.
   const blocked = $derived(action?.destructive ?? false);
 
   async function generate() {

@@ -320,7 +320,7 @@ Rust never runs a destructive action from argv.
   - a 30-line hash router;
   - a Ctrl/Cmd+K palette that searches through Rust's `search`.
 - **State:** `$state` holds small UI state. Outputs, port rows and big strings live in `$state.raw`. No web storage is used.
-- **Generic views:** `ToolHost` picks the view from the `UiSpec`. GeneratorView runs on demand. TransformView runs a live spec 150 ms after the last change to the input, the mode or an option while the input is up to 1 MB, and otherwise from Run; empty input clears the outputs instead of running. Both cancel the previous run and drop stale results. One ConfirmDialog serves every destructive action.
+- **Generic views:** `ToolHost` picks the view from the `UiSpec`. GeneratorView runs on demand. TransformView runs a live spec 150 ms after the last change to the input, the mode or an option while the input is up to 1 MB, and otherwise from Run; empty input clears the outputs instead of running. Both cancel the previous run and drop stale results. One ConfirmDialog serves every destructive action (`lib/ConfirmDialog.svelte`, in view-kit): a Bits UI alert dialog that opens with focus on Cancel, closes on Esc or Cancel without running anything, and gives focus back to the control that opened it. TransformView asks through it before a destructive mode runs, from Run only.
 - **CodeMirror 6**, through a 60-line `{@attach}`:
 
   | Input size (UTF-8) | Editor behaviour |

@@ -190,7 +190,7 @@ The top-level `ToolMeta` fields. `Registry::new` rejects a tool that breaks a ru
 
 Prefer `Transform` or `Generator`. A custom view needs a reason in the PR.
 
-The app renders a `Transform` with `TransformView` ([`app/src/generic/TransformView.svelte`](../app/src/generic/TransformView.svelte)): the modes as one choice, labelled `tool.<id>.action.<mode>`, the current mode's options, the input in the editor and each output through `OutputView`. A destructive mode doesn't run from it until the confirmation dialog lands ([roadmap](roadmap.md), M3 item 3).
+The app renders a `Transform` with `TransformView` ([`app/src/generic/TransformView.svelte`](../app/src/generic/TransformView.svelte)): the modes as one choice, labelled `tool.<id>.action.<mode>`, the current mode's options, the input in the editor and each output through `OutputView`. A destructive mode runs only after `ConfirmDialog` asks, from Run, and never live.
 
 Besides `options` and `outputs` (below), the specs have these fields:
 
@@ -232,10 +232,12 @@ Each `OptionSpec` becomes one key of the input object:
 The shell loads `tools/<id>/ui/View.svelte` and passes it `ViewProps` from `$lib/view-kit`. A view may import only (architecture §4):
 - its own files, through relative paths that stay inside `tools/<id>/ui/`;
 - `svelte` and its browser subpaths, but not `svelte/internal`, `svelte/compiler`, `svelte/server` or `svelte/renderer`;
-- `$lib/view-kit`, the shell's API for views: `t`, `runTool`, `copyText`, `CopyButton`, `ToolIcon`, `OUTPUT_ATTRIBUTE` and their types;
+- `$lib/view-kit`, the shell's API for views: `t`, `runTool`, `copyText`, `CopyButton`, `ConfirmDialog`, `ToolIcon`, `OUTPUT_ATTRIBUTE` and their types;
 - generated types from `$bindings/<name>`.
 
 Put `OUTPUT_ATTRIBUTE` (`data-output`) on every element that shows tool output, so the shell sends a native copy (Ctrl/Cmd+C or the context menu) whose selection touches it through Rust, like `copyText`, with the markers that keep it out of clipboard history (architecture §5, Clipboard). A copy from a text field stays native, so don't show output in one.
+
+Ask through `ConfirmDialog` before the view runs a destructive action, as the generic views do: `bind:open`, a `title` that asks the question, a `description` of what can't be undone, a `confirmLabel` that names the action, and `onconfirm`, which runs it. Pass the control that opened the dialog as `returnFocus`, so focus goes back to it. Esc and Cancel close the dialog without running anything, and focus starts on Cancel.
 
 Its tests (`*.test.ts` and `*.spec.ts` files in `ui/`, which Vitest runs) may also import `vitest`, `@testing-library/svelte`, `@tauri-apps/api/mocks` and `$lib/view-kit/testing`. Call `await expectNoAxeViolations()` from `$lib/view-kit/testing` once the view has rendered, and again for each state it can show (an error, an open dialog), so axe checks it (architecture §6). They import `vi` by that name (`import { vi } from 'vitest'`), use it only as `vi.<name>`, and call `vi.mock`, `vi.importActual` and Vitest's other calls that take a module directly, so the check can read the module each one takes.
 
