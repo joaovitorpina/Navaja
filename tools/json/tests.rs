@@ -176,6 +176,34 @@ fn deep_nesting_formats_until_the_output_limit() {
     );
 }
 
+// S3.2: a formatted result is written into a buffer of exactly its size, so
+// the peak memory is the input plus the result, however much formatting
+// grows the document. Here it grows about 3.4 times.
+#[test]
+fn format_writes_into_a_buffer_of_its_exact_size() {
+    let text = format!("[{}]", vec![r#"{"a":[1,{"b":null}]}"#; 1_000].join(","));
+    let outcome =
+        navaja_core::with_detached_ctx(|ctx| format::process(&text, Style::Pretty("    "), ctx))
+            .unwrap();
+    let out = outcome.output.unwrap();
+    assert!(
+        out.len() > 3 * text.len(),
+        "{} vs {}",
+        out.len(),
+        text.len()
+    );
+    assert_eq!(out.capacity(), out.len());
+    let (four, _) = run("format", json!({ "input": text, "indent": "four_spaces" }));
+    assert_eq!(Some(out), four);
+
+    let pretty = format(&text).unwrap();
+    let outcome =
+        navaja_core::with_detached_ctx(|ctx| format::process(&pretty, Style::Minify, ctx)).unwrap();
+    let out = outcome.output.unwrap();
+    assert_eq!(out, text);
+    assert_eq!(out.capacity(), pretty.len());
+}
+
 // Fixture class: surrogates. A pair is one character; a lone half is valid
 // JSON (RFC 8259 §8.2) that some parsers refuse, so it is kept with a warning.
 #[test]
