@@ -2,6 +2,10 @@
 //! `nbf` and `iat` as epoch, UTC and relative time, with a status. It never
 //! checks the signature, and every result says so (architecture §8).
 //!
+//! An encrypted token (a five-part compact JWE) shows its protected header
+//! only. Its other four parts are checked to be Base64url, so a cut paste is
+//! caught, but nothing from them is shown, and nothing is decrypted.
+//!
 //! Decoding is lenient, as a pasting tool should be: a `Bearer` prefix and
 //! whitespace anywhere are ignored, and each part may use either Base64
 //! alphabet, with or without padding.
@@ -26,7 +30,6 @@ pub(crate) const TOOL: JwtTool = JwtTool;
 pub(crate) struct JwtTool;
 
 const WRONG_PART_COUNT: ErrorCode = ErrorCode::from_static("jwt.wrong_part_count");
-const ENCRYPTED: ErrorCode = ErrorCode::from_static("jwt.encrypted");
 const INVALID_BASE64: ErrorCode = ErrorCode::from_static("jwt.invalid_base64");
 const NOT_UTF8: ErrorCode = ErrorCode::from_static("jwt.not_utf8");
 const INVALID_JSON: ErrorCode = ErrorCode::from_static("jwt.invalid_json");
@@ -58,8 +61,8 @@ impl Tool for JwtTool {
             spec_version: SPEC_VERSION,
             id: ToolId::from_static("jwt"),
             name: "JWT decoder".into(),
-            description: "Shows a JSON Web Token's header, claims and expiry. The signature is \
-                          not verified."
+            description: "Shows a JSON Web Token's header, claims and expiry, or an encrypted \
+                          token's header. The signature is not verified."
                 .into(),
             category: Category::ENCODERS,
             keywords: [
@@ -69,6 +72,8 @@ impl Tool for JwtTool {
                 "claims",
                 "exp",
                 "jws",
+                "jwe",
+                "encrypted",
                 "decode",
             ]
             .map(String::from)
@@ -111,6 +116,7 @@ impl Tool for JwtTool {
         ctx.check()?;
         // The clock is read once, here, so everything else takes "now".
         match decode(&input.input, Timestamp::now(), ctx)? {
+            // A JWE's payload is null, so it shows as empty.
             Some(decoded) => Ok(json!({
                 "token": decoded.token,
                 "header": decoded.header,
@@ -126,7 +132,8 @@ impl Tool for JwtTool {
 pub(crate) struct Decoded {
     pub(crate) token: Vec<KeyValueRow>,
     pub(crate) header: Vec<KeyValueRow>,
-    pub(crate) payload: Vec<KeyValueRow>,
+    /// `None` for a JWE, whose payload is encrypted and never shown.
+    pub(crate) payload: Option<Vec<KeyValueRow>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -134,6 +141,11 @@ enum Part {
     Header,
     Payload,
     Signature,
+    // A JWE's other four parts (RFC 7516 §7.1).
+    EncryptedKey,
+    Iv,
+    Ciphertext,
+    Tag,
 }
 
 impl Part {
@@ -142,6 +154,10 @@ impl Part {
             Part::Header => "header",
             Part::Payload => "payload",
             Part::Signature => "signature",
+            Part::EncryptedKey => "encrypted key",
+            Part::Iv => "initialization vector",
+            Part::Ciphertext => "ciphertext",
+            Part::Tag => "authentication tag",
         }
     }
 }
@@ -161,19 +177,13 @@ pub(crate) fn decode(
     // Counted before splitting, so text full of dots allocates nothing.
     match token.bytes().filter(|&b| b == b'.').count() + 1 {
         3 => {}
-        5 => {
-            return Err(ToolError::new(
-                ENCRYPTED,
-                "This is an encrypted token (JWE), which has five parts; its claims can't be \
-                 read without the key. Only signed tokens (JWS) are decoded.",
-            ));
-        }
+        5 => return decode_jwe(&token, ctx).map(Some),
         found => {
             return Err(ToolError::new(
                 WRONG_PART_COUNT,
                 format!(
-                    "A JWT has three parts separated by dots, but this has {found}. Check that \
-                     the whole token was pasted."
+                    "A JWT has three parts separated by dots, or five if it is encrypted, but \
+                     this has {found}. Check that the whole token was pasted."
                 ),
             )
             .with_details(json!({ "expected": 3, "found": found })));
@@ -205,8 +215,52 @@ pub(crate) fn decode(
     Ok(Some(Decoded {
         token,
         header,
-        payload,
+        payload: Some(payload),
     }))
+}
+
+/// A five-part compact JWE: its protected header, and nothing from the
+/// encrypted key, IV, ciphertext or tag, which are only checked to be
+/// Base64url. The encrypted key is empty when `alg` is `dir`.
+fn decode_jwe(token: &str, ctx: &Ctx<'_>) -> Result<Decoded, ToolError> {
+    let mut parts = token.split('.');
+    let header = claims(parts.next().expect("five parts were counted"), Part::Header)?;
+    ctx.check()?;
+    for which in [Part::EncryptedKey, Part::Iv, Part::Ciphertext, Part::Tag] {
+        is_base64(parts.next().expect("five parts were counted"), which)?;
+        ctx.check()?;
+    }
+
+    let token = vec![
+        row(
+            "Type",
+            "encrypted (JWE)".into(),
+            Some("Only the header is shown: the payload was not decrypted".into()),
+        ),
+        row(
+            "Status",
+            Status::Unknown.label().into(),
+            Some("The claims are encrypted, so exp and nbf can't be read".into()),
+        ),
+        row(
+            "Signature",
+            NOT_VERIFIED.into(),
+            Some(
+                "An encrypted token carries no signature, and Navaja never decrypts it or \
+                 checks its authentication tag"
+                    .into(),
+            ),
+        ),
+    ];
+    let header = header
+        .iter()
+        .map(|(name, value)| claim_row(&header, name, value, jwe_header_note(name, value)))
+        .collect();
+    Ok(Decoded {
+        token,
+        header,
+        payload: None,
+    })
 }
 
 /// Trims the text and drops a leading `Bearer` (any case) and the whitespace
@@ -237,19 +291,40 @@ fn without_whitespace(text: &str) -> Cow<'_, str> {
 
 fn base64(part: &str, which: Part) -> Result<Vec<u8>, ToolError> {
     let symbols = part.trim_end_matches('=').as_bytes();
-    let reason = match DECODER.decode(symbols) {
-        Ok(bytes) => return Ok(bytes),
-        Err(error) => match error.kind {
-            DecodeKind::Length => "its length is not one Base64 can have",
-            _ => "it holds a character Base64 doesn't use",
-        },
+    DECODER
+        .decode(symbols)
+        .map_err(|error| not_base64(error.kind, which))
+}
+
+/// Checks a part is Base64url without keeping its bytes: the decoded part
+/// goes into one reused buffer, so a large ciphertext is never held whole.
+fn is_base64(part: &str, which: Part) -> Result<(), ToolError> {
+    // A multiple of 4 symbols, so every chunk but the last decodes whole.
+    const CHUNK: usize = 64 * 1024;
+    let symbols = part.trim_end_matches('=').as_bytes();
+    let mut buffer = vec![0; DECODER.decode_len(CHUNK.min(symbols.len())).unwrap_or(0)];
+    for chunk in symbols.chunks(CHUNK) {
+        let len = DECODER
+            .decode_len(chunk.len())
+            .map_err(|error| not_base64(error.kind, which))?;
+        DECODER
+            .decode_mut(chunk, &mut buffer[..len])
+            .map_err(|partial| not_base64(partial.error.kind, which))?;
+    }
+    Ok(())
+}
+
+fn not_base64(kind: DecodeKind, which: Part) -> ToolError {
+    let reason = match kind {
+        DecodeKind::Length => "its length is not one Base64 can have",
+        _ => "it holds a character Base64 doesn't use",
     };
     let name = which.name();
-    Err(ToolError::new(
+    ToolError::new(
         INVALID_BASE64,
         format!("The {name} is not Base64url: {reason}."),
     )
-    .with_details(json!({ "part": name })))
+    .with_details(json!({ "part": name }))
 }
 
 /// A part's JSON object, as `(name, value)` pairs in the token's order,
@@ -423,6 +498,48 @@ fn header_note(name: &str, value: &RawValue) -> Option<String> {
         _ => return None,
     };
     Some(algorithm.into())
+}
+
+/// The note for a JWE header's `alg` (how the content key is managed), `enc`
+/// (how the content is encrypted) and `zip`, from RFC 7518 §4.1 and §5.1.
+fn jwe_header_note(name: &str, value: &RawValue) -> Option<String> {
+    let value = as_string(value)?;
+    let note = match (name, value.as_str()) {
+        ("alg", "RSA1_5") => "Key encrypted with RSAES PKCS#1 v1.5",
+        ("alg", "RSA-OAEP") => "Key encrypted with RSAES OAEP (SHA-1)",
+        ("alg", "RSA-OAEP-256") => "Key encrypted with RSAES OAEP (SHA-256)",
+        ("alg", "RSA-OAEP-384") => "Key encrypted with RSAES OAEP (SHA-384)",
+        ("alg", "RSA-OAEP-512") => "Key encrypted with RSAES OAEP (SHA-512)",
+        ("alg", "A128KW") => "Key wrapped with AES-128 Key Wrap",
+        ("alg", "A192KW") => "Key wrapped with AES-192 Key Wrap",
+        ("alg", "A256KW") => "Key wrapped with AES-256 Key Wrap",
+        ("alg", "dir") => "A shared key used directly, with no encrypted key",
+        ("alg", "ECDH-ES") => "Key agreed with ECDH-ES, used directly",
+        ("alg", "ECDH-ES+A128KW") => "Key agreed with ECDH-ES, wrapped with AES-128 Key Wrap",
+        ("alg", "ECDH-ES+A192KW") => "Key agreed with ECDH-ES, wrapped with AES-192 Key Wrap",
+        ("alg", "ECDH-ES+A256KW") => "Key agreed with ECDH-ES, wrapped with AES-256 Key Wrap",
+        ("alg", "A128GCMKW") => "Key wrapped with AES-128 GCM",
+        ("alg", "A192GCMKW") => "Key wrapped with AES-192 GCM",
+        ("alg", "A256GCMKW") => "Key wrapped with AES-256 GCM",
+        ("alg", "PBES2-HS256+A128KW") => {
+            "Key from a password (PBES2, HMAC SHA-256, AES-128 Key Wrap)"
+        }
+        ("alg", "PBES2-HS384+A192KW") => {
+            "Key from a password (PBES2, HMAC SHA-384, AES-192 Key Wrap)"
+        }
+        ("alg", "PBES2-HS512+A256KW") => {
+            "Key from a password (PBES2, HMAC SHA-512, AES-256 Key Wrap)"
+        }
+        ("enc", "A128CBC-HS256") => "Content encrypted with AES-128 CBC and HMAC SHA-256",
+        ("enc", "A192CBC-HS384") => "Content encrypted with AES-192 CBC and HMAC SHA-384",
+        ("enc", "A256CBC-HS512") => "Content encrypted with AES-256 CBC and HMAC SHA-512",
+        ("enc", "A128GCM") => "Content encrypted with AES-128 GCM",
+        ("enc", "A192GCM") => "Content encrypted with AES-192 GCM",
+        ("enc", "A256GCM") => "Content encrypted with AES-256 GCM",
+        ("zip", "DEF") => "Compressed with DEFLATE before encryption",
+        _ => return None,
+    };
+    Some(note.into())
 }
 
 /// The note for `exp`, `nbf` and `iat`: the UTC time and how long ago or
