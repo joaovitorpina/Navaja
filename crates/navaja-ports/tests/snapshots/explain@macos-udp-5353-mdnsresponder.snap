@@ -1,0 +1,61 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-udp-5353-mdnsresponder.json
+---
+{
+  "port": 5353,
+  "proto": "udp",
+  "holder": {
+    "pid": {
+      "value": 215
+    },
+    "uid": {
+      "value": 65
+    },
+    "pidReused": false,
+    "name": {
+      "value": "mDNSResponder"
+    },
+    "user": {
+      "value": "_mdnsresponder"
+    },
+    "startedMs": {
+      "value": 1796287222059
+    },
+    "uptimeMs": {
+      "value": 145864
+    },
+    "cwd": {
+      "unavailable": "needs_root"
+    },
+    "command": {
+      "unavailable": "needs_root"
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "launchd"
+            }
+          },
+          {
+            "pid": 215,
+            "name": {
+              "value": "mDNSResponder"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

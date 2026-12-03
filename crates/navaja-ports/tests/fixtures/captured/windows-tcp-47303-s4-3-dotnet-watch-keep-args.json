@@ -1,0 +1,415 @@
+{
+  "port": 47303,
+  "proto": "tcp",
+  "nowMs": 1796289883720,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 47303,
+      "pid": {
+        "value": 6140
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796289883027
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796289883718,
+    "rows": [
+      {
+        "pid": 712,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796289630462
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      },
+      {
+        "pid": 848,
+        "ppid": 712,
+        "startedMs": {
+          "value": 1796289628427
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\wininit.exe"
+        }
+      },
+      {
+        "pid": 888,
+        "ppid": 3920,
+        "startedMs": {
+          "value": 1796289716460
+        },
+        "image": {
+          "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe"
+        }
+      },
+      {
+        "pid": 928,
+        "ppid": 8288,
+        "startedMs": {
+          "value": 1796289882228
+        },
+        "image": {
+          "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+        }
+      },
+      {
+        "pid": 940,
+        "ppid": 848,
+        "startedMs": {
+          "value": 1796289628794
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\services.exe"
+        }
+      },
+      {
+        "pid": 2516,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796289631842
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      },
+      {
+        "pid": 3920,
+        "ppid": 7416,
+        "startedMs": {
+          "value": 1796289714247
+        },
+        "image": {
+          "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe"
+        }
+      },
+      {
+        "pid": 4628,
+        "ppid": 9600,
+        "startedMs": {
+          "value": 1796289878136
+        },
+        "image": {
+          "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+        }
+      },
+      {
+        "pid": 6140,
+        "ppid": 928,
+        "startedMs": {
+          "value": 1796289882924
+        },
+        "image": {
+          "value": "C:\\s4-3\\dotnet\\bin\\Debug\\net11.0\\s43app.exe"
+        }
+      },
+      {
+        "pid": 7416,
+        "ppid": 2516,
+        "startedMs": {
+          "value": 1796289701382
+        },
+        "image": {
+          "value": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+        }
+      },
+      {
+        "pid": 8288,
+        "ppid": 4628,
+        "startedMs": {
+          "value": 1796289878351
+        },
+        "image": {
+          "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+        }
+      },
+      {
+        "pid": 9600,
+        "ppid": 888,
+        "startedMs": {
+          "value": 1796289786253
+        },
+        "image": {
+          "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 6140,
+      "startedMs": {
+        "value": 1796289882924
+      },
+      "name": {
+        "value": "s43app.exe"
+      },
+      "exe": {
+        "value": "C:\\s4-3\\dotnet\\bin\\Debug\\net11.0\\s43app.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\s4-3\\dotnet\\bin\\Debug\\net11.0\\s43app.exe"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": {
+        "value": "C:\\s4-3\\dotnet"
+      }
+    },
+    {
+      "pid": 928,
+      "startedMs": {
+        "value": 1796289882228
+      },
+      "name": {
+        "value": "dotnet.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\dotnet\\dotnet.exe",
+          "run",
+          "--no-build",
+          "-e",
+          "DOTNET_WATCH=1",
+          "-e",
+          "DOTNET_WATCH_ITERATION=1",
+          "-e",
+          "DOTNET_MODIFIABLE_ASSEMBLIES=debug",
+          "-e",
+          "DOTNET_STARTUP_HOOKS=C:\\Program Files\\dotnet\\sdk\\11.0.100\\DotnetTools\\dotnet-watch\\11.0.100\\tools\\net11.0\\any\\hotreload\\net10.0\\Microsoft.Extensions.DotNetDeltaApplier.dll",
+          "-e",
+          "DOTNET_WATCH_HOTRELOAD_NAMEDPIPE_NAME=ed00d8bc96d741f8a134bc353083cef3"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 8288,
+      "startedMs": {
+        "value": 1796289878351
+      },
+      "name": {
+        "value": "dotnet.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\dotnet\\dotnet.exe",
+          "C:\\Program Files\\dotnet\\sdk\\11.0.100\\DotnetTools\\dotnet-watch\\11.0.100\\tools\\net11.0\\any\\dotnet-watch.dll",
+          "run",
+          "--non-interactive"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 4628,
+      "startedMs": {
+        "value": 1796289878136
+      },
+      "name": {
+        "value": "dotnet.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\dotnet\\dotnet.exe",
+          "watch",
+          "run",
+          "--non-interactive"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 9600,
+      "startedMs": {
+        "value": 1796289786253
+      },
+      "name": {
+        "value": "pwsh.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\PowerShell\\7\\pwsh.EXE",
+          "-command",
+          ". 'D:\\a\\_temp\\2d1089ce-3b57-45ae-b7dc-2f9a5ee268e0.ps1'"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 888,
+      "startedMs": {
+        "value": 1796289716460
+      },
+      "name": {
+        "value": "Runner.Worker.exe"
+      },
+      "exe": {
+        "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe",
+          "spawnclient",
+          "1808",
+          "1820"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 3920,
+      "startedMs": {
+        "value": 1796289714247
+      },
+      "name": {
+        "value": "Runner.Listener.exe"
+      },
+      "exe": {
+        "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe",
+          "run"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 7416,
+      "startedMs": {
+        "value": 1796289701382
+      },
+      "name": {
+        "value": "hosted-compute-agent"
+      },
+      "exe": {
+        "value": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2516,
+      "startedMs": {
+        "value": 1796289631842
+      },
+      "name": {
+        "value": "svchost.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\svchost.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\svchost.exe",
+          "-k",
+          "netsvcs",
+          "-p",
+          "-s",
+          "Schedule"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 940,
+      "startedMs": {
+        "value": 1796289628794
+      },
+      "name": {
+        "value": "services.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\services.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\services.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 848,
+      "startedMs": {
+        "value": 1796289628427
+      },
+      "name": {
+        "value": "wininit.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\wininit.exe"
+      },
+      "cmdline": {
+        "value": [
+          "wininit.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

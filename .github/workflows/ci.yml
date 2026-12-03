@@ -234,9 +234,13 @@ jobs:
       - name: Build the app (front end embedded, no bundle)
         run: pnpm tauri build --debug --no-bundle
 
-      # The same app plus WebdriverIO's test-only plugins (feature `e2e`).
+      # The same app plus WebdriverIO's test-only plugins (feature `e2e`), the
+      # echo tool, and a front end that hands raw-ipc.e2e.ts the IPC client
+      # (VITE_NAVAJA_E2E, app/src/main.ts).
       - name: Build the app for end-to-end tests
         shell: bash
+        env:
+          VITE_NAVAJA_E2E: '1'
         run: pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json
 
       # Navaja needs macOS 14 (the dead proxy, docs/architecture.md §5), so
@@ -272,7 +276,7 @@ jobs:
       # Anyone who can see the run can download it, so it is kept 14 days.
       - name: Upload the end-to-end screenshots
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots-${{ matrix.os }}
           path: app/e2e/output/screenshots/

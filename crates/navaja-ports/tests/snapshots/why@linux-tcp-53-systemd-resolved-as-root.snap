@@ -1,0 +1,11 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-53-systemd-resolved-as-root.json
+---
+Port 53 (TCP) is held by systemd-resolved (PID 774), running 2m 34s
+  started from  /
+  launched by   systemd > systemd-resolved
+  command       /usr/lib/systemd/systemd-resolved
+  systemd unit  systemd-resolved.service
+
+To free it:  systemctl stop systemd-resolved.service

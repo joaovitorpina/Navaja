@@ -19,11 +19,14 @@ mod args;
 mod clipboard;
 mod commands;
 mod crash;
+#[cfg(feature = "e2e")]
+mod e2e_tools;
 mod guard;
 mod logging;
 mod opener;
 mod paths;
 mod platform;
+mod raw_ipc;
 mod settings;
 mod state;
 #[cfg(test)]
@@ -36,7 +39,7 @@ mod window;
 /// `AppState::clipboard` (`tests/clipboard`). Not an API.
 #[doc(hidden)]
 pub mod testing {
-    pub use crate::commands::{RunEnvelope, execute};
+    pub use crate::commands::{RunEnvelope, execute, execute_raw};
     pub use crate::crash::install as install_crash_hook;
     pub use crate::logging::{LogGuard, init_with_directives as init_logging};
     pub use crate::settings::SettingsStore;
@@ -99,7 +102,12 @@ pub fn run() -> Result<i32, StartError> {
 
     // Tool metadata is validated by registry_test in CI; a failure here is a
     // build defect, reported once and fatal.
-    let registry = Registry::new(navaja_tools::all()).map_err(|problems| {
+    #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
+    let mut tools = navaja_tools::all();
+    // End-to-end builds add a tool the raw-IPC spec runs (e2e_tools.rs).
+    #[cfg(feature = "e2e")]
+    tools.push(Arc::new(e2e_tools::Echo));
+    let registry = Registry::new(tools).map_err(|problems| {
         for problem in &problems {
             tracing::error!(%problem, "invalid tool");
         }
@@ -144,6 +152,7 @@ pub fn run() -> Result<i32, StartError> {
             commands::list_tools,
             commands::search,
             commands::run_tool,
+            commands::run_tool_raw,
             commands::cancel_run,
             commands::copy_text,
             commands::settings_get,

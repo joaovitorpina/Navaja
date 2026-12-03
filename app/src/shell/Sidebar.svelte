@@ -50,6 +50,7 @@
 
 <nav
   class="flex w-64 shrink-0 flex-col gap-3 border-r border-line bg-canvas p-3"
+  data-pane
   aria-label={t('shell.nav.tools', 'Tools')}
 >
   <a href={href({ kind: 'home' })} class="px-2 text-lg font-semibold">Navaja</a>

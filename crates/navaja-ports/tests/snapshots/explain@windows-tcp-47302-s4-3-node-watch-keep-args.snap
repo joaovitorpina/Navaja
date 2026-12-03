@@ -1,0 +1,107 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47302-s4-3-node-watch-keep-args.json
+---
+{
+  "port": 47302,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 1232
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "node.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796289877231
+    },
+    "uptimeMs": {
+      "value": 850
+    },
+    "cwd": {
+      "value": "C:\\s4-3\\srv"
+    },
+    "command": {
+      "value": [
+        "C:\\hostedtoolcache\\windows\\node\\24.22.3\\x64\\node.exe",
+        "server.js"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 2516,
+            "name": {
+              "value": "svchost.exe"
+            }
+          },
+          {
+            "pid": 7416,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 3920,
+            "name": {
+              "value": "Runner.Listener.exe"
+            }
+          },
+          {
+            "pid": 888,
+            "name": {
+              "value": "Runner.Worker.exe"
+            }
+          },
+          {
+            "pid": 9600,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 7912,
+            "name": {
+              "value": "node.exe"
+            }
+          },
+          {
+            "pid": 1232,
+            "name": {
+              "value": "node.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

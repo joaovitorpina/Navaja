@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47301-s4-3-nodemon-keep-args.json
+---
+{
+  "port": 47301,
+  "proto": "tcp",
+  "takenMs": 1796290437561,
+  "root": {
+    "pid": 3693,
+    "startedMs": 1796290437080
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 3693,
+        "startedMs": 1796290437080
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 3677,
+      "name": {
+        "value": "node"
+      },
+      "kind": "nodemon",
+      "holds": false
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

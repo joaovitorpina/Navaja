@@ -1,0 +1,43 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47306-s4-3-pm2-keep-args.json
+---
+{
+  "port": 47306,
+  "proto": "tcp",
+  "takenMs": 1796289833240,
+  "root": {
+    "pid": 4278,
+    "startedMs": 1796289832530
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4278,
+        "startedMs": 1796289832530
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 4266,
+      "name": {
+        "value": "node"
+      },
+      "kind": "pm2",
+      "holds": false
+    }
+  ],
+  "unit": {
+    "name": "hosted-compute-agent.service",
+    "scope": "system"
+  },
+  "outside": []
+}

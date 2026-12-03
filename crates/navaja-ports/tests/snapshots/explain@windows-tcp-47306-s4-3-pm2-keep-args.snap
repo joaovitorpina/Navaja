@@ -1,0 +1,65 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47306-s4-3-pm2-keep-args.json
+---
+{
+  "port": 47306,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 6320
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "node.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796289886671
+    },
+    "uptimeMs": {
+      "value": 2401
+    },
+    "cwd": {
+      "value": "D:\\a\\Navaja\\Navaja"
+    },
+    "command": {
+      "value": [
+        "node",
+        "C:\\s4-3\\npm\\node_modules\\pm2\\lib\\ProcessContainerFork.js"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 8980,
+            "name": {
+              "value": "node.exe"
+            }
+          },
+          {
+            "pid": 6320,
+            "name": {
+              "value": "node.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 2288
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

@@ -1,0 +1,8 @@
+runner image: macos26 20261123.0526.1
+os: macOS 26.7.2 (25G332)
+uname -m: arm64
+cpu: Apple M1 (Virtual)
+hw.optional.arm64: 1
+sysctl.proc_translated (Rosetta): 0
+SIP: System Integrity Protection status: disabled.
+python: 3.15.2 arm64

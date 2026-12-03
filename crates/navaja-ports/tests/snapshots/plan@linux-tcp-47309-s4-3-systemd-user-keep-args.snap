@@ -1,0 +1,32 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47309-s4-3-systemd-user-keep-args.json
+---
+{
+  "port": 47309,
+  "proto": "tcp",
+  "takenMs": 1796289835286,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "systemd_unit",
+      "pid": 4481,
+      "unit": {
+        "name": "navaja-s4-3-user.service",
+        "scope": "user"
+      }
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": {
+    "name": "navaja-s4-3-user.service",
+    "scope": "user"
+  },
+  "outside": [
+    {
+      "value": 4481
+    }
+  ]
+}

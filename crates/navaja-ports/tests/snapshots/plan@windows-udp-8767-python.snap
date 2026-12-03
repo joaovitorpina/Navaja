@@ -1,0 +1,31 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "takenMs": 1796287070263,
+  "root": {
+    "pid": 7944,
+    "startedMs": 1796287068562
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 7944,
+        "startedMs": 1796287068562
+      },
+      "parent": null,
+      "name": {
+        "value": "python.exe"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": []
+}

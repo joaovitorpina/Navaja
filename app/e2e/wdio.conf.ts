@@ -1,7 +1,7 @@
 // End-to-end tests: WebdriverIO drives the real app through Tauri's embedded
 // WebDriver (tauri-plugin-wdio-webdriver), on Windows, Linux and macOS.
 //
-// Build first:  pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json
+// Build first:  VITE_NAVAJA_E2E=1 pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json
 // Then run:     pnpm e2e
 //
 // The service launches the app once, with `--tool uuid`, and every spec drives

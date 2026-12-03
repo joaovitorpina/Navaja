@@ -1,0 +1,159 @@
+{
+  "port": 135,
+  "proto": "tcp",
+  "nowMs": 1796287070280,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 135,
+      "pid": {
+        "value": 1068
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796286688168
+      },
+      "pidReused": {
+        "value": false
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v6",
+      "localAddr": "::",
+      "localPort": 135,
+      "pid": {
+        "value": 1068
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796286688169
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287070279,
+    "rows": [
+      {
+        "pid": 712,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796286687923
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      },
+      {
+        "pid": 848,
+        "ppid": 712,
+        "startedMs": {
+          "value": 1796286685566
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\wininit.exe"
+        }
+      },
+      {
+        "pid": 940,
+        "ppid": 848,
+        "startedMs": {
+          "value": 1796286686006
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\services.exe"
+        }
+      },
+      {
+        "pid": 1068,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796286688131
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 1068,
+      "startedMs": {
+        "value": 1796286688131
+      },
+      "name": {
+        "value": "svchost.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\svchost.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\svchost.exe",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\NETWORK SERVICE"
+      },
+      "cwd": {
+        "value": "C:\\Windows\\system32"
+      }
+    },
+    {
+      "pid": 940,
+      "startedMs": {
+        "value": 1796286686006
+      },
+      "name": {
+        "value": "services.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\services.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\services.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 848,
+      "startedMs": {
+        "value": 1796286685566
+      },
+      "name": {
+        "value": "wininit.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\wininit.exe"
+      },
+      "cmdline": {
+        "value": [
+          "wininit.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

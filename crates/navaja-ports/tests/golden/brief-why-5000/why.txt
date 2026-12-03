@@ -1,0 +1,6 @@
+Port 5000 (TCP) is held by dotnet.exe (PID 18244), running 2h 14m
+  started from  C:\projects\expenses\api
+  launched by   Code.exe > pwsh.exe > dotnet.exe
+  command       dotnet run --project Api
+
+To free it:  pd kill 5000

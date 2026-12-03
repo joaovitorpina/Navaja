@@ -1,0 +1,97 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-8766-root-listener.json
+---
+{
+  "port": 8766,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 2543
+    },
+    "uid": {
+      "value": 0
+    },
+    "pidReused": false,
+    "name": {
+      "value": "Python"
+    },
+    "user": {
+      "value": "root"
+    },
+    "startedMs": {
+      "value": 1796287363871
+    },
+    "uptimeMs": {
+      "value": 4010
+    },
+    "cwd": {
+      "unavailable": "needs_root"
+    },
+    "command": {
+      "unavailable": "needs_root"
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "launchd"
+            }
+          },
+          {
+            "pid": 1000,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 1011,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 1026,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 1037,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 2537,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 2539,
+            "name": {
+              "value": "sudo"
+            }
+          },
+          {
+            "pid": 2543,
+            "name": {
+              "value": "Python"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

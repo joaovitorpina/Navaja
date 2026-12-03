@@ -8,6 +8,7 @@
 //! its own options (docs/architecture.md §3).
 
 use std::collections::HashMap;
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -16,10 +17,11 @@ use navaja_core::{
     ToolMeta, Value,
 };
 use serde::Serialize;
-use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
+use tauri::ipc::{Channel, InvokeBody, JavaScriptChannelId, Request, Response};
+use tauri::{AppHandle, Manager, Runtime, State, Webview, WebviewWindow};
 
 use crate::platform::ShellPlatform;
+use crate::raw_ipc;
 use crate::settings::{Settings, Theme};
 use crate::state::AppState;
 
@@ -53,7 +55,8 @@ pub struct Catalog {
     pub categories: Vec<CategoryInfo>,
 }
 
-/// The body of a `run_tool` response, sent as raw JSON bytes.
+/// The body of a `run_tool` response, sent as raw JSON bytes, with any
+/// output text over 1 MiB as a raw tail after it (`raw_ipc`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -201,7 +204,8 @@ fn log_run(
 
 /// Runs a tool action off the main thread. Progress goes over `progress`;
 /// the result is a `RunEnvelope` as raw JSON, so large outputs aren't
-/// re-encoded by the IPC layer.
+/// re-encoded by the IPC layer, and an output text over 1 MiB follows it as
+/// raw bytes (`raw_ipc::encode_envelope`).
 #[tauri::command]
 pub async fn run_tool(
     state: State<'_, Arc<AppState>>,
@@ -223,9 +227,73 @@ pub async fn run_tool(
         report,
     )
     .await?;
-    serde_json::to_vec(&envelope)
-        .map(Response::new)
-        .map_err(|error| error.to_string())
+    raw_ipc::encode_envelope(envelope).map(Response::new)
+}
+
+/// `run_tool` for an input with text over 1 MiB (ADR 0005): the request body
+/// is raw bytes, framed as `raw_ipc` says, so the text skips JSON. It takes
+/// the same checks, run path, log line and cancellation as `run_tool`, and
+/// answers the same way.
+#[tauri::command]
+pub async fn run_tool_raw<R: Runtime>(
+    state: State<'_, Arc<AppState>>,
+    webview: Webview<R>,
+    request: Request<'_>,
+) -> Result<Response, String> {
+    let raw = match request.body() {
+        InvokeBody::Raw(body) => raw_ipc::decode_request(body, MAX_INPUT_BYTES)?,
+        // Tauri's postMessage fallback sends the bytes as a JSON array.
+        InvokeBody::Json(value) => {
+            let body: Vec<u8> =
+                serde_json::from_value(value.clone()).map_err(|_| raw_ipc::MALFORMED.to_owned())?;
+            raw_ipc::decode_request(&body, MAX_INPUT_BYTES)?
+        }
+    };
+    let progress: Channel<Progress> = JavaScriptChannelId::from_str(&raw.progress)
+        .map_err(|_| raw_ipc::MALFORMED.to_owned())?
+        .channel_on(webview);
+    let report = move |p: Progress| {
+        let _ = progress.send(p);
+    };
+    let envelope = execute_raw(
+        Arc::clone(state.inner()),
+        raw.tool,
+        raw.action,
+        raw.run_id,
+        raw.input,
+        report,
+    )
+    .await?;
+    raw_ipc::encode_envelope(envelope).map(Response::new)
+}
+
+/// `execute` for `run_tool_raw`, whose input can already have failed (its
+/// tails over the cap, or not UTF-8). Such a run is refused after the same
+/// checks as `run_tool`'s, in the same order (run id, tool, action, size),
+/// with the same log line.
+pub async fn execute_raw(
+    app: Arc<AppState>,
+    tool: String,
+    action: String,
+    run_id: String,
+    input: Result<Value, ToolError>,
+    report: impl Fn(Progress) + Send + Sync + 'static,
+) -> Result<RunEnvelope, String> {
+    match input {
+        Ok(input) => execute(app, tool, action, run_id, input, report).await,
+        Err(error) => {
+            if !valid_run_id(&run_id) {
+                return Err("invalid run id".to_owned());
+            }
+            let started = Instant::now();
+            let error = precheck(&tool, &action, &Value::Null)
+                .err()
+                .unwrap_or(error);
+            let envelope = RunEnvelope::Err(error);
+            log_run(&app.registry, &tool, &action, started.elapsed(), &envelope);
+            Ok(envelope)
+        }
+    }
 }
 
 /// `run_tool` without the Tauri types, so tests drive the same path: checks,
@@ -559,7 +627,7 @@ mod tests {
                 "uuid",
                 "generate",
                 serde_json::json!({ "count": 0 }),
-                "uuid.count_out_of_range",
+                "core.invalid_input",
             ),
             (
                 "uuid",
@@ -625,6 +693,138 @@ mod tests {
             |_| {},
         ));
         assert_eq!(invalid.unwrap_err(), "invalid run id");
+    }
+
+    fn run_raw(
+        app: &Arc<AppState>,
+        run_id: &str,
+        tool: &str,
+        action: &str,
+        body: &[u8],
+    ) -> Result<RunEnvelope, String> {
+        let raw = raw_ipc::decode_request(body, MAX_INPUT_BYTES)?;
+        assert_eq!((raw.tool.as_str(), raw.action.as_str()), (tool, action));
+        tauri::async_runtime::block_on(execute_raw(
+            Arc::clone(app),
+            raw.tool,
+            raw.action,
+            run_id.to_owned(),
+            raw.input,
+            |_| {},
+        ))
+    }
+
+    /// A `run_tool_raw` body as `ipc.ts` frames it, with one text tail.
+    fn raw_body(tool: &str, action: &str, input: Value, key: &str, text: &[u8]) -> Vec<u8> {
+        let head = serde_json::to_vec(&serde_json::json!({
+            "tool": tool, "action": action, "runId": "run-1",
+            "progress": "__CHANNEL__:1", "input": input, "tail": [[key, text.len()]],
+        }))
+        .unwrap();
+        let mut body = u32::try_from(head.len()).unwrap().to_le_bytes().to_vec();
+        body.extend_from_slice(&head);
+        body.extend_from_slice(text);
+        body
+    }
+
+    /// The raw path runs the same tool call as `run_tool`: a text tail
+    /// reaches the tool as part of its input, and the tool's own checks apply.
+    #[test]
+    fn a_raw_run_reaches_the_tool_with_its_text() {
+        let app = app();
+        // The UUID tool refuses the unknown `text` key: the input arrived whole.
+        let body = raw_body(
+            "uuid",
+            "generate",
+            serde_json::json!({ "count": 1 }),
+            "text",
+            "é".as_bytes(),
+        );
+        let envelope = run_raw(&app, "run-1", "uuid", "generate", &body).unwrap();
+        assert_eq!(code(&envelope), "core.invalid_input");
+        let body = raw_body("uuid", "generate", serde_json::json!({}), "count", b"x");
+        assert_eq!(
+            code(&run_raw(&app, "run-1", "uuid", "generate", &body).unwrap()),
+            "core.invalid_input"
+        );
+        assert!(app.begin_run("run-1").is_some(), "the run kept its id");
+    }
+
+    /// `run_tool_raw` refuses what `run_tool` refuses, in the same order, and
+    /// its log line names neither the input nor an id the registry doesn't know.
+    #[test]
+    fn a_raw_run_is_refused_like_run_tool_without_echo() {
+        let app = app();
+        let canary = crate::test_support::canary();
+        let bad_utf8 = [canary.as_bytes(), b"\xff"].concat();
+        let (results, log) = crate::test_support::capture_log(|| {
+            let mut results = Vec::new();
+            // An invalid run id comes first, as in `execute`.
+            let body = raw_body("uuid", "generate", serde_json::json!({}), "text", &bad_utf8);
+            results.push(
+                run_raw(&app, "bad id", "uuid", "generate", &body).map(|e| code(&e).to_owned()),
+            );
+            // Then the tool and action ids, then the text.
+            let body = raw_body(
+                &canary,
+                "generate",
+                serde_json::json!({}),
+                "text",
+                &bad_utf8,
+            );
+            results.push(
+                run_raw(&app, "run-1", &canary, "generate", &body).map(|e| code(&e).to_owned()),
+            );
+            let body = raw_body("uuid", &canary, serde_json::json!({}), "text", &bad_utf8);
+            results
+                .push(run_raw(&app, "run-1", "uuid", &canary, &body).map(|e| code(&e).to_owned()));
+            let body = raw_body("uuid", "generate", serde_json::json!({}), "text", &bad_utf8);
+            results.push(
+                run_raw(&app, "run-1", "uuid", "generate", &body).map(|e| code(&e).to_owned()),
+            );
+            results
+        });
+        assert_eq!(
+            results,
+            [
+                Err("invalid run id".to_owned()),
+                Ok("core.unknown_tool".to_owned()),
+                Ok("core.unknown_action".to_owned()),
+                Ok("core.invalid_input".to_owned()),
+            ]
+        );
+        assert_eq!(log.matches(" run ").count(), 3, "{log}");
+        assert!(log.contains("tool=uuid action=generate"), "{log}");
+        assert!(
+            !log.to_ascii_lowercase()
+                .contains(&canary.to_ascii_lowercase()),
+            "{log}"
+        );
+    }
+
+    /// Over 64 MiB of tails: refused before any text is decoded, as
+    /// `run_tool` refuses an input over its cap.
+    #[test]
+    fn a_raw_run_over_the_cap_is_too_large() {
+        let app = app();
+        let text = vec![b'a'; MAX_INPUT_BYTES + 1];
+        let body = raw_body("uuid", "generate", serde_json::json!({}), "text", &text);
+        let RunEnvelope::Err(error) = run_raw(&app, "run-1", "uuid", "generate", &body).unwrap()
+        else {
+            panic!("ran");
+        };
+        assert_eq!(error.code, ErrorCode::INVALID_INPUT);
+        assert_eq!(error.message, "The input is too large.");
+        // The same text in the input's other strings counts too.
+        let body = raw_body(
+            "uuid",
+            "generate",
+            serde_json::json!({ "x": "a" }),
+            "text",
+            &text[1..],
+        );
+        let envelope = run_raw(&app, "run-1", "uuid", "generate", &body).unwrap();
+        assert_eq!(code(&envelope), "core.invalid_input");
     }
 
     #[test]

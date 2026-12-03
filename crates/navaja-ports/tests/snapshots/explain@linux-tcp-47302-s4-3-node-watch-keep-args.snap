@@ -1,0 +1,103 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47302-s4-3-node-watch-keep-args.json
+---
+{
+  "port": 47302,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 3909
+    },
+    "uid": {
+      "value": 1001
+    },
+    "pidReused": false,
+    "name": {
+      "value": "node"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796289823030
+    },
+    "uptimeMs": {
+      "value": 660
+    },
+    "cwd": {
+      "value": "/tmp/s4-3/srv"
+    },
+    "command": {
+      "value": [
+        "/opt/hostedtoolcache/node/24.22.3/x64/bin/node",
+        "server.js"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 1924,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 1981,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 2001,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 2364,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 2365,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 3895,
+            "name": {
+              "value": "node"
+            }
+          },
+          {
+            "pid": 3909,
+            "name": {
+              "value": "node"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

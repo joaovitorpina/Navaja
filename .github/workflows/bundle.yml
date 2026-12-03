@@ -1,0 +1,281 @@
+name: bundle
+
+# A weekly, keyless build of the release matrix (docs/roadmap.md §2,
+# architecture §8 Bundles): the NSIS installer and a portable zip on
+# Windows, a universal DMG with an ad-hoc signed app on macOS, and deb, rpm
+# and AppImage built in ubuntu:22.04 on Linux. No signing key, no updater
+# artifacts: tauri.release.conf.json and the minisign key come in M6, when
+# release-build.yml (#130) becomes the one definition of this matrix and this
+# workflow its weekly keyless caller.
+#
+# It also checks what the release relies on without any other job seeing it:
+# the macOS bundle's Info.plist sets LSMinimumSystemVersion to 14.0 (ADR 0003),
+# the DMG's app holds both the arm64 and the x86_64 slice, each targeting
+# macOS 14 (scripts/check-macos-target.sh), and it carries a valid ad-hoc
+# signature.
+#
+# A failed run on main, scheduled or by hand, opens an issue or comments on the
+# open one (scripts/advisories/issue.sh with CHECK=bundle), as advisories.yml
+# does. A PR that changes this workflow runs the build, so the PR shows it
+# green; no PR requires it. No job restores a rust-cache: release jobs restore
+# none (roadmap §2, CI hygiene), and a weekly run that builds from scratch is
+# the one that catches what a cache would hide.
+#
+# GitHub turns a scheduled workflow off after 60 days without activity in a
+# public repository; roadmap §2 notes it for advisories.yml too.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/bundle.yml
+
+permissions: {}
+
+concurrency:
+  group: bundle-${{ github.ref }}
+  # Cancel superseded PR runs only; a scheduled or manual run keeps its result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+
+jobs:
+  windows:
+    name: windows (NSIS, zip)
+    # Pinned runner labels (never -latest), as decided in docs/adr/0001-stack.md.
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the NSIS installer
+        run: pnpm tauri build --bundles nsis
+
+      # The portable zip is not a Tauri bundle target. It holds the app's one
+      # executable: Tauri links the WebView2 loader statically, and the
+      # WebView2 runtime itself comes with Windows.
+      - name: Zip the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          installers=(target/release/bundle/nsis/*-setup.exe)
+          [ "${#installers[@]}" -eq 1 ] || { echo "::error::expected one NSIS installer, found ${#installers[@]}"; exit 1; }
+          [ -f target/release/navaja.exe ] || { echo "::error::target/release/navaja.exe is missing"; exit 1; }
+          mkdir -p target/release/bundle/zip
+          name=$(basename "${installers[0]}" -setup.exe)
+          pwsh -NoProfile -Command "Compress-Archive -Path target/release/navaja.exe -DestinationPath target/release/bundle/zip/${name}-portable.zip"
+          ls -l target/release/bundle/nsis target/release/bundle/zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-windows
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/zip/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: macos (universal DMG)
+    runs-on: macos-26
+    # Two release builds, one per slice, then lipo and the DMG.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml) and both macOS targets
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile
+
+      # signingIdentity "-" is an ad-hoc signature, as the release's
+      # (architecture §8 Bundles): it needs no key or certificate. CI is set,
+      # so the bundler skips the Finder layout script, which needs a desktop
+      # session the runner does not have.
+      - name: Build the universal app and DMG (ad-hoc signed)
+        run: |
+          pnpm tauri build --target universal-apple-darwin --bundles app,dmg \
+            --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+
+      # Every check reads the app inside the DMG, which is what a user gets.
+      - name: Check the DMG's app (Info.plist, slices, minimum macOS, ad-hoc signature)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dmgs=(target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          [ "${#dmgs[@]}" -eq 1 ] || { echo "::error::expected one DMG, found ${#dmgs[@]}"; exit 1; }
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "${dmgs[0]}"
+          trap 'hdiutil detach "$mnt" || true' EXIT
+          app="$mnt/Navaja.app"
+          [ -d "$app" ] || { echo "::error::the DMG holds no Navaja.app"; ls -la "$mnt"; exit 1; }
+
+          # macOS reads LSMinimumSystemVersion before it opens the app. Navaja
+          # needs 14.0 (ADR 0003), so anything else fails, higher included:
+          # raising the minimum is a decision for the ADR, not a side effect.
+          min=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")
+          echo "LSMinimumSystemVersion: $min"
+          [ "$min" = 14.0 ] || { echo "::error::Info.plist sets LSMinimumSystemVersion to $min, not 14.0"; exit 1; }
+
+          bin="$app/Contents/MacOS/navaja"
+          archs=$(lipo -archs "$bin")
+          echo "Slices: $archs"
+          for arch in arm64 x86_64; do
+            grep -qw "$arch" <<<"$archs" || { echo "::error::the app binary has no $arch slice ($archs)"; exit 1; }
+          done
+          bash scripts/check-macos-target.sh "$bin"
+
+          codesign -dv "$app" 2> "$RUNNER_TEMP/codesign.txt"
+          cat "$RUNNER_TEMP/codesign.txt"
+          grep -qx 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt" || { echo "::error::the app is not ad-hoc signed"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-macos
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: linux (deb, rpm, AppImage)
+    runs-on: ubuntu-24.04
+    # The oldest glibc Navaja supports (ADR 0001, Installers). Pinned by
+    # digest, as actions are pinned by SHA; Renovate's docker manager moves it.
+    container: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # Before checkout, so it clones with git; the rest is what ci.yml
+      # installs for Tauri, plus what the base image leaves out.
+      - name: System packages for Tauri and the bundlers
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git xz-utils build-essential file \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The image has no rustup and no pinned action installs it in a
+      # container, so rustup-init is downloaded at a pinned version and
+      # checked against its SHA-256 (roadmap §2, CI hygiene). Bump the version
+      # and the checksum together; the checksum is rustup-init.sha256 next to
+      # the binary on static.rust-lang.org.
+      - name: Install rustup, then the toolchain (rust-toolchain.toml)
+        env:
+          RUSTUP_VERSION: 1.29.3
+          RUSTUP_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+        run: |
+          init="$RUNNER_TEMP/rustup-init"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            --output "$init" \
+            "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
+          echo "${RUSTUP_SHA256}  $init" | sha256sum --check --strict
+          chmod +x "$init"
+          "$init" -y --no-modify-path --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile
+
+      # A container has no FUSE, so linuxdeploy and the AppImage runtime
+      # extract themselves instead of mounting. NO_STRIP: linuxdeploy's
+      # bundled strip predates the .relr.dyn sections that current linkers
+      # write and fails on them; the binary is stripped by cargo's release
+      # profile, and the libraries come from the distribution as they are.
+      - name: Build the deb, rpm and AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          NO_STRIP: 'true'
+        run: pnpm tauri build --bundles deb,rpm,appimage
+
+      - name: List the bundles
+        run: |
+          set -eu
+          cd target/release/bundle
+          for pattern in 'deb/*.deb' 'rpm/*.rpm' 'appimage/*.AppImage'; do
+            # shellcheck disable=SC2086 # the pattern must glob
+            set -- $pattern
+            [ -f "$1" ] || { echo "::error::no bundle matches $pattern"; exit 1; }
+            ls -l "$@"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-linux
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+            target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  report:
+    name: open or update the bundle issue
+    needs: [windows, macos, linux]
+    # Never on a PR, whose author sees the run; only on main, so a run by
+    # hand on a branch never reads as main failing.
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # opens the bundle issue, or comments on it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open the bundle issue, or comment on the open one
+        env:
+          CHECK: bundle
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/advisories/issue.sh

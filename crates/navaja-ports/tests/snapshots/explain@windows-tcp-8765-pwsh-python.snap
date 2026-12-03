@@ -1,0 +1,113 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-8765-pwsh-python.json
+---
+{
+  "port": 8765,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 2896
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "python.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796287068839
+    },
+    "uptimeMs": {
+      "value": 1407
+    },
+    "cwd": {
+      "value": "D:\\a\\Navaja\\Navaja"
+    },
+    "command": {
+      "value": [
+        "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 2564,
+            "name": {
+              "value": "svchost.exe"
+            }
+          },
+          {
+            "pid": 10016,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 6460,
+            "name": {
+              "value": "Runner.Listener.exe"
+            }
+          },
+          {
+            "pid": 8064,
+            "name": {
+              "value": "Runner.Worker.exe"
+            }
+          },
+          {
+            "pid": 3584,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 2632,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 2896,
+            "name": {
+              "value": "python.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

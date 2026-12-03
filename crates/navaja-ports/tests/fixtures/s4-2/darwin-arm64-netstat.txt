@@ -1,0 +1,12 @@
+netstat -anv -p tcp (header and the spike's ports)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state  options           gencnt    flags   flags1 usecnt rtncnt fltrs
+tcp4       0      0  127.0.0.1.47202        *.*                    LISTEN                 0            0  131072  131072           Python:1471   00080 00000006 0000000000000d33 00000000 00000800      1      0 000000
+tcp4       0      0  127.0.0.1.47201        *.*                    LISTEN                 0            0  131072  131072           Python:1462   00000 00000006 0000000000000d31 00000000 00000800      1      0 000000
+
+netstat -anv -p udp (header and the spike's ports)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state  options           gencnt    flags   flags1 usecnt rtncnt fltrs
+udp4       0      0  127.0.0.1.47204        *.*                                           0            0  786896    9216           Python:1470   00080 00000000 0000000000000d34 00000000 00000800      1      0 000000
+udp4       0      0  127.0.0.1.47203        *.*                                           0            0  786896    9216           Python:1464   00000 00000000 0000000000000d30 00000000 00000800      1      0 000000
+

@@ -85,6 +85,17 @@ body,
   outline-offset: 2px;
 }
 
+/* A pane that F6 focused itself (shell/panes.ts): clear of its content, and
+   inside the edges of the sidebar and main, which fill the window. */
+[data-pane]:focus-visible {
+  outline-offset: 4px;
+}
+
+nav[data-pane]:focus-visible,
+main[data-pane]:focus-visible {
+  outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -1,0 +1,4 @@
+12:pids:/system.slice/nginx.service
+11:memory:/system.slice/nginx.service
+2:cpu,cpuacct:/system.slice/nginx.service
+1:name=systemd:/system.slice/nginx.service

@@ -1,0 +1,6 @@
+Port 5173 (TCP) is held by node (PID 3120), running 40m
+  started from  /home/dev/web
+  launched by   ... > gnome-terminal- > bash > npm run dev > node
+  command       node /home/dev/web/node_modules/.bin/vite --port 5173
+
+To free it:  pd kill 5173

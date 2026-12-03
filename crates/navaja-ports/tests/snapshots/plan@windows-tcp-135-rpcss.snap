@@ -1,0 +1,25 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-135-rpcss.json
+---
+{
+  "port": 135,
+  "proto": "tcp",
+  "takenMs": 1796287070279,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "svchost",
+      "pid": 1068
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": [
+    {
+      "value": 1068
+    }
+  ]
+}

@@ -20,6 +20,11 @@ macro_rules! register_tools {
 }
 
 register_tools! {
+    base64,
+    hash,
+    json,
+    jwt,
+    url,
     uuid,
 }
 

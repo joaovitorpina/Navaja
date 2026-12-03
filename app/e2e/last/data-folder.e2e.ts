@@ -188,6 +188,8 @@ describe('webview data folder', () => {
         fields.push(`${route} ${name}`);
       }
     }
+    // The JSON page's input editor, a contenteditable that runs live (#67).
+    expect(fields.some((field) => field.startsWith('#/tool/json '))).toBe(true);
 
     // The palette asks Rust's `search` for the canary.
     await goHome();

@@ -1,7 +1,7 @@
 //! Registry behaviour with small fake tools.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -532,4 +532,154 @@ fn reports_every_problem_of_every_tool() {
 fn rejects_duplicate_ids() {
     let errors = Registry::new(vec![Arc::new(Custom(valid)), Arc::new(Custom(valid))]).unwrap_err();
     assert!(errors.iter().any(|e| e.problem.contains("duplicate")));
+}
+
+/// Counts the runs that reach `invoke`, so a test can tell a value the
+/// registry refused from one the tool refused.
+struct Bounded {
+    generator: bool,
+    invoked: AtomicUsize,
+}
+
+impl Bounded {
+    fn new(generator: bool) -> Arc<Self> {
+        Arc::new(Self {
+            generator,
+            invoked: AtomicUsize::new(0),
+        })
+    }
+}
+
+impl Tool for Bounded {
+    fn meta(&self) -> ToolMeta {
+        let count = OptionSpec {
+            key: "count".into(),
+            label: "How many".into(),
+            control: Control::Integer {
+                min: -2,
+                max: 5,
+                default: 0,
+            },
+            modes: vec![],
+        };
+        let name = |modes: Vec<String>| OptionSpec {
+            key: "name".into(),
+            label: "Name".into(),
+            control: Control::Text {
+                default: String::new(),
+                limit: 3,
+            },
+            modes,
+        };
+        if self.generator {
+            meta(
+                "bounded",
+                UiSpec::Generator(GeneratorSpec {
+                    action: "go".into(),
+                    options: vec![count, name(vec![])],
+                    outputs: vec![text_output()],
+                    run_on_open: false,
+                }),
+                vec![ActionMeta::new("go", "Go")],
+            )
+        } else {
+            // `name` applies to mode `short` only.
+            meta(
+                "bounded",
+                UiSpec::Transform(TransformSpec {
+                    modes: vec!["short".into(), "long".into()],
+                    input: InputSpec::default(),
+                    options: vec![count, name(vec!["short".into()])],
+                    outputs: vec![text_output()],
+                    live: false,
+                }),
+                vec![
+                    ActionMeta::new("short", "Short"),
+                    ActionMeta::new("long", "Long"),
+                ],
+            )
+        }
+    }
+
+    fn invoke(&self, _: &str, _: Value, _: &Ctx<'_>) -> Result<Value, ToolError> {
+        self.invoked.fetch_add(1, Ordering::Relaxed);
+        Ok(json!({ "text": "ran" }))
+    }
+}
+
+/// Runs one input and reports whether it reached `invoke`, with the error.
+fn bounded_run(tool: &Arc<Bounded>, action: &str, input: Value) -> (bool, Option<ToolError>) {
+    let registry = Registry::new(vec![tool.clone() as Arc<dyn Tool>]).expect("valid tool");
+    let before = tool.invoked.load(Ordering::Relaxed);
+    let result = run(&registry, "bounded", action, input);
+    (tool.invoked.load(Ordering::Relaxed) > before, result.err())
+}
+
+#[test]
+fn integer_options_outside_their_bounds_never_reach_invoke() {
+    for generator in [false, true] {
+        let tool = Bounded::new(generator);
+        let action = if generator { "go" } else { "long" };
+        for count in [json!(-2), json!(0), json!(5)] {
+            let (ran, error) = bounded_run(&tool, action, json!({ "count": count }));
+            assert!(ran && error.is_none(), "count={count}: {error:?}");
+        }
+        for count in [json!(-3), json!(6), json!(987_654), json!(u64::MAX)] {
+            let (ran, error) = bounded_run(&tool, action, json!({ "count": count }));
+            assert!(!ran, "count={count} reached invoke");
+            let error = error.expect("refused");
+            assert_eq!(error.code, ErrorCode::INVALID_INPUT, "count={count}");
+            assert_eq!(error.message, "How many must be between -2 and 5.");
+            assert_eq!(
+                error.details,
+                Some(json!({ "key": "count", "min": -2, "max": 5 }))
+            );
+        }
+    }
+}
+
+#[test]
+fn text_options_over_their_limit_never_reach_invoke() {
+    for generator in [false, true] {
+        let tool = Bounded::new(generator);
+        let action = if generator { "go" } else { "short" };
+        // The limit counts characters, not bytes or UTF-16 units.
+        for name in ["", "abc", "ééé", "😀😀😀"] {
+            let (ran, error) = bounded_run(&tool, action, json!({ "name": name }));
+            assert!(ran && error.is_none(), "name={name:?}: {error:?}");
+        }
+        for name in ["abcd", "😀😀😀😀", "SECRET-VALUE"] {
+            let (ran, error) = bounded_run(&tool, action, json!({ "name": name }));
+            assert!(!ran, "name={name:?} reached invoke");
+            let error = error.expect("refused");
+            assert_eq!(error.code, ErrorCode::INVALID_INPUT);
+            assert_eq!(error.message, "Name can be at most 3 characters long.");
+            assert_eq!(error.details, Some(json!({ "key": "name", "limit": 3 })));
+        }
+    }
+}
+
+#[test]
+fn only_options_that_apply_to_the_action_are_checked() {
+    let tool = Bounded::new(false);
+    // `name` applies to `short` only, so `long` leaves it to the tool.
+    let (ran, error) = bounded_run(&tool, "long", json!({ "name": "far too long" }));
+    assert!(ran && error.is_none(), "{error:?}");
+    let (ran, _) = bounded_run(&tool, "short", json!({ "name": "far too long" }));
+    assert!(!ran);
+}
+
+#[test]
+fn values_of_the_wrong_type_are_left_to_the_tool() {
+    // typed() refuses these inside invoke; the registry only checks bounds.
+    let tool = Bounded::new(true);
+    for input in [
+        json!({ "count": 1.5 }),
+        json!({ "count": "9" }),
+        json!({ "name": 4 }),
+        json!("not an object"),
+    ] {
+        let (ran, error) = bounded_run(&tool, "go", input.clone());
+        assert!(ran && error.is_none(), "{input}: {error:?}");
+    }
 }

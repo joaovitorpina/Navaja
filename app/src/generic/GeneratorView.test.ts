@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { RunEnvelope } from '$bindings/RunEnvelope';
+import { expectNoAxeViolations } from '../test/axe';
 import { mockApp, uuidTool } from '../test/fixtures';
 import GeneratorView from './GeneratorView.svelte';
 
@@ -30,6 +31,7 @@ describe('GeneratorView', () => {
 
     runs.resolve(1, 'B');
     expect(await screen.findByText('B')).toBeTruthy();
+    await expectNoAxeViolations();
     runs.resolve(0, 'A');
     await new Promise((settle) => setTimeout(settle, 0));
     expect(screen.queryByText('A')).toBeNull();
@@ -59,6 +61,7 @@ describe('GeneratorView', () => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Generate' });
     expect(button.disabled).toBe(true);
     expect(screen.getByText(/needs a confirmation step/)).toBeTruthy();
+    await expectNoAxeViolations();
     await fireEvent.submit(button.form ?? button);
     expect(calls.some((c) => c.cmd === 'run_tool')).toBe(false);
   });

@@ -8,6 +8,9 @@
   import type { JsonValue } from '$bindings/serde_json/JsonValue';
   import CopyButton from '$lib/CopyButton.svelte';
   import { t } from '$lib/i18n';
+  import { BINARY_WHOLE_MAX_CHARS } from '../editor/size';
+  import TextPreview from '../editor/TextPreview.svelte';
+  import CodeOutput from './CodeOutput.svelte';
 
   let { toolId, spec, value }: { toolId: string; spec: OutputSpec; value: JsonValue | undefined } =
     $props();
@@ -18,6 +21,19 @@
     void value;
     return {};
   });
+
+  // Severity in words, so errors are not marked by colour alone (WCAG 1.4.1).
+  const severityLabel = (severity: Diagnostic['severity']) =>
+    ({
+      error: t('shell.severity.error', 'Error'),
+      warning: t('shell.severity.warning', 'Warning'),
+      info: t('shell.severity.info', 'Info'),
+    })[severity];
+
+  /** "Line 3, column 7" for screen readers, which would read "3:7" as a ratio or a time. */
+  const placeName = (line: number, column: number | null) =>
+    `${t('shell.line', 'Line')} ${line}` +
+    (column !== null ? `, ${t('shell.column', 'column')} ${column}` : '');
 </script>
 
 <!-- data-output: native copies that touch this region go through Rust (lib/copy.ts). -->
@@ -25,7 +41,9 @@
   <h2 class="text-sm font-medium text-muted">{label}</h2>
   {#if value === null || value === undefined}
     <p class="text-sm text-muted">—</p>
-  {:else if spec.format.kind === 'text' || spec.format.kind === 'code'}
+  {:else if spec.format.kind === 'code'}
+    <CodeOutput text={String(value)} lang={spec.format.lang} {label} />
+  {:else if spec.format.kind === 'text'}
     {@const text = String(value)}
     <!-- Focusable so keyboard users can scroll long output. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -67,28 +85,49 @@
     </table>
   {:else if spec.format.kind === 'diagnostics'}
     {@const items = value as unknown as Diagnostic[]}
-    <ul class="flex flex-col gap-1 text-sm">
-      {#each items as item, i (i)}
-        <li class:text-danger={item.severity === 'error'}>
-          {#if item.line !== null}<span class="font-mono"
-              >{item.line}{item.column !== null ? `:${item.column}` : ''}</span
-            >
-          {/if}
-          {t(`error.${item.code}`, item.message)}
-        </li>
-      {/each}
-    </ul>
+    {#if items.length === 0}
+      <p class="text-sm text-muted">{t('shell.no_problems', 'No problems found.')}</p>
+    {:else}
+      <ul class="flex flex-col gap-1 text-sm">
+        {#each items as item, i (i)}
+          <li class:text-danger={item.severity === 'error'}>
+            <span class="font-medium">{severityLabel(item.severity)}</span>
+            {#if item.line !== null}
+              <span class="font-mono"
+                ><span aria-hidden="true"
+                  >{item.line}{item.column !== null ? `:${item.column}` : ''}</span
+                ><span class="sr-only">{placeName(item.line, item.column)}</span></span
+              >
+            {/if}
+            {t(`error.${item.code}`, item.message)}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {:else if spec.format.kind === 'binary'}
     {@const binary = value as unknown as BinaryValue}
+    {@const hexLabel = t('shell.copy_hex', 'Copy hex')}
     <p class="text-sm text-muted">
       {t('shell.binary_bytes', 'Binary data')} · {binary.len}
-      {t('shell.bytes', 'bytes')}
+      {binary.len === 1 ? t('shell.byte', 'byte') : t('shell.bytes', 'bytes')}
     </p>
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <pre
-      class="max-h-[40vh] overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-sm break-all whitespace-pre-wrap"
-      tabindex="0">{binary.hex}</pre>
-    <div><CopyButton text={binary.hex} label={t('shell.copy_hex', 'Copy hex')} /></div>
+    {#if binary.hex.length > BINARY_WHOLE_MAX_CHARS}
+      <!-- Over 256 KiB of hex (128 KiB of bytes): the start only, as Code output does. -->
+      <TextPreview
+        text={binary.hex}
+        message={t('shell.output.too_large', 'Too large to show whole')}
+      >
+        {#snippet actions()}
+          <CopyButton text={binary.hex} label={hexLabel} />
+        {/snippet}
+      </TextPreview>
+    {:else}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <pre
+        class="max-h-[40vh] overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-sm break-all whitespace-pre-wrap"
+        tabindex="0">{binary.hex}</pre>
+      <div><CopyButton text={binary.hex} label={hexLabel} /></div>
+    {/if}
   {:else}
     <p class="text-sm text-muted">
       {t('shell.unsupported_output', 'This output needs a newer version of Navaja.')}

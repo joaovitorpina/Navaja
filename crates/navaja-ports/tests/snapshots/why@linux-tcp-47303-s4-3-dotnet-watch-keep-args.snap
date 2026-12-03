@@ -1,0 +1,11 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47303-s4-3-dotnet-watch-keep-args.json
+---
+Port 47303 (TCP) is held by s43app (PID 4070), running 0s
+  started from  /tmp/s4-3/dotnet
+  launched by   ... > dotnet > dotnet > dotnet > s43app
+  command       /tmp/s4-3/dotnet/bin/Debug/net11.0/s43app
+  systemd unit  hosted-compute-agent.service
+
+To free it:  pd kill 47303

@@ -20,8 +20,9 @@
   let current: Run | null = null;
 
   const action = $derived(meta.actions.find((a) => a.id === spec.action));
-  // Destructive actions need the confirmation dialog, which doesn't exist yet
-  // (Rust rejects such generators too), so they never run from here.
+  // A generator runs on one click with no confirmation step, so Rust rejects a
+  // destructive generator action (architecture §3) and this view refuses one
+  // too, should it ever arrive.
   const blocked = $derived(action?.destructive ?? false);
 
   async function generate() {
@@ -84,7 +85,13 @@
   <p role="alert" class="mt-4 text-sm text-danger">{t(`error.${error.code}`, error.message)}</p>
 {/if}
 
-<div class="mt-6 flex flex-col gap-6">
+<!-- The output pane: F6 and Shift+F6 move between panes (shell/panes.ts). -->
+<div
+  class="mt-6 flex flex-col gap-6"
+  role="group"
+  aria-label={t('shell.pane.output', 'Output')}
+  data-pane
+>
   {#each spec.outputs as out (out.key)}
     <OutputView toolId={meta.id} spec={out} value={output?.[out.key]} />
   {/each}

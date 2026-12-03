@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47303-s4-3-dotnet-watch-keep-args.json
+---
+Port 47303 (TCP) is held by s43app (PID 4007), running 0s
+  started from  /private/tmp/s4-3/dotnet
+  launched by   ... > dotnet > dotnet > dotnet > s43app
+  command       /private/tmp/s4-3/dotnet/bin/Debug/net11.0/s43app
+
+To free it:  pd kill 47303

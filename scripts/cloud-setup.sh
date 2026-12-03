@@ -10,7 +10,8 @@
 # 2. Finds Node 24 or newer (package.json's engines), and pnpm.
 # 3. Installs the pinned Rust toolchain (rust-toolchain.toml).
 # 4. pnpm install --frozen-lockfile, then the end-to-end build that ci.yml
-#    makes: --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json.
+#    makes: --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json,
+#    with VITE_NAVAJA_E2E=1 (app/src/main.ts).
 # 5. When run as root, creates the user that cloud-e2e.sh runs the app as:
 #    Navaja refuses to start as root (app/src-tauri/src/args.rs), and
 #    --allow-root would put a warning banner over every screenshot.
@@ -43,7 +44,7 @@ echo "==> JavaScript packages"
 pnpm install --frozen-lockfile
 
 echo "==> End-to-end build (as ci.yml builds it)"
-(cd app && pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json)
+(cd app && VITE_NAVAJA_E2E=1 pnpm tauri build --debug --no-bundle --features e2e --config src-tauri/e2e.conf.json)
 
 if [ "$(id -u)" -eq 0 ]; then
   if ! id "$E2E_USER" > /dev/null 2>&1; then

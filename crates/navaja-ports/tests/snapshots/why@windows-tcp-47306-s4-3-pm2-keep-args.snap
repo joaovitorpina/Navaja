@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47306-s4-3-pm2-keep-args.json
+---
+Port 47306 (TCP) is held by node.exe (PID 6320), running 2s
+  started from  D:\a\Navaja\Navaja
+  launched by   node.exe > node.exe
+  command       node C:\s4-3\npm\node_modules\pm2\lib\ProcessContainerFork.js
+
+To free it:  pd kill 47306

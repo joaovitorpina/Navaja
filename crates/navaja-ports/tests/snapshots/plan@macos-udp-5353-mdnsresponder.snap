@@ -1,0 +1,27 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-udp-5353-mdnsresponder.json
+---
+{
+  "port": 5353,
+  "proto": "udp",
+  "takenMs": 1796287367923,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "other_user",
+      "pid": 215,
+      "uid": 65,
+      "reason": "needs_root"
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": [
+    {
+      "value": 215
+    }
+  ]
+}

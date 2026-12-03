@@ -1,0 +1,43 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47301-s4-3-nodemon-keep-args.json
+---
+{
+  "port": 47301,
+  "proto": "tcp",
+  "takenMs": 1796289822050,
+  "root": {
+    "pid": 3851,
+    "startedMs": 1796289821430
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 3851,
+        "startedMs": 1796289821430
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 3828,
+      "name": {
+        "value": "node"
+      },
+      "kind": "nodemon",
+      "holds": false
+    }
+  ],
+  "unit": {
+    "name": "hosted-compute-agent.service",
+    "scope": "system"
+  },
+  "outside": []
+}

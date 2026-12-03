@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-udp-8767-python.json
+---
+Port 8767 (UDP) is held by python.exe (PID 7944), running 1s
+  started from  D:\a\Navaja\Navaja
+  launched by   ... > Runner.Listener.exe > Runner.Worker.exe > pwsh.exe > python.exe
+  command       C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe <redacted>
+
+To free it:  pd kill 8767

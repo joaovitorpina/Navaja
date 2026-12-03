@@ -1,0 +1,79 @@
+[package]
+name = "navaja-ports"
+description = "Port inspector model, Platform trait and per-OS modules for Navaja"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Derive TypeScript bindings (written to app/src/bindings by `cargo xtask bindings`).
+ts = ["dep:ts-rs", "navaja-core/ts"]
+
+[dependencies]
+navaja-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+
+# sys/linux (#77): sockets and processes from /proc (ADR 0001), and
+# getpwuid_r in sys/linux/ffi.rs for user names.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.190"
+procfs = { version = "0.18.0", default-features = false }
+
+# Signals on Unix (#88): pidfds on Linux, kill(2) on macOS (ADR 0001). The
+# app already pulls rustix 1.1 with these features.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
+
+# sys/macos (#81): libproc for each process's socket fds and image path,
+# libc for sysctl (KERN_PROC_PID, KERN_PROCARGS2, pcblist_n), the working
+# directory and getpwuid_r (ADR 0001). libproc's build script runs bindgen
+# against the SDK's libproc.h, which the macOS runner's Xcode tools provide.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.190"
+libproc = "0.14.11"
+
+# sys/windows (#78, #79): owner tables, Toolhelp, process times, image and
+# token (ADR 0001); NtQueryInformationProcess (Wdk_System_Threading, which
+# ADR 0001's list lacks) and ReadProcessMemory for the command line and the
+# PEB. The app already pulls windows-sys 0.61; this adds features.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Wdk_System_Threading",
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Snapshots of `explain` and `why_text` over the fixtures `cargo xtask
+# capture-ports` writes (tests/snapshots.rs). `json` for the explanation;
+# without `colors`, so no console crate.
+insta = { version = "1.49.0", default-features = false, features = ["json"] }
+
+# Spike S4.1's throwaway probe only (tests/s4_1_probe.rs); deleted with it.
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = [
+  "Wdk_System_Threading",
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Threading",
+] }

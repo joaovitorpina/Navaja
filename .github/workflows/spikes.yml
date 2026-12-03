@@ -364,233 +364,6 @@ jobs:
             echo "| Probe removed, tree clean | $(result "$REMOVE") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # S2.3: is the tray icon crisp, and does the macOS template icon work? It
-  # runs the plain debug build that ci.yml also makes (`tauri build --debug
-  # --no-bundle`, no e2e overlay), whose tray code and icons are the
-  # release build's.
-  # - macOS (scripts/spikes/s2-3-check.sh): the menu bar captured before the
-  #   app starts and with it running, in the light and the dark appearance,
-  #   then checks on the icon's pixels against a system item's. Two negative
-  #   controls: the presence check on the capture taken before the app
-  #   started, and the tint check on a build whose icon is not a template.
-  # - Windows (scripts/spikes/s2-3-tray.ps1): the icon promoted out of the
-  #   overflow, found through UI Automation and captured at the runner's own
-  #   scale, then a check that its button has an icon drawn in it. Its
-  #   negative control is the same check on an empty stretch of the taskbar.
-  #   Other scales need a person (docs/spikes.md).
-  # The captures are the run's artifact.
-  # Lifetime: runs once more on the final brand icons (roadmap M2b, item 3),
-  # then is deleted.
-  s2-3:
-    name: S2.3 tray icon (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Rust toolchain (rust-toolchain.toml)
-        run: rustup toolchain install
-
-      # Restores what ci.yml's os job saved on main, under the same key.
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          # macOS: a cache from before the macOS 14 deployment target holds
-          # dependencies that cargo keeps reusing as they are, since it
-          # rebuilds a crate for a new MACOSX_DEPLOYMENT_TARGET only if the
-          # crate reads it (run 37160662985: 359 cached proc macros and build
-          # scripts still targeted 11.0). A key of its own rebuilds them once.
-          # rust-cache ignores its `key` input next to a shared key.
-          shared-key: ${{ matrix.os }}${{ runner.os == 'macOS' && '-macos14' || '' }}
-          save-if: false
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: a. Build the plain debug app (no e2e overlay)
-        id: build
-        run: pnpm tauri build --debug --no-bundle
-
-      - name: b. Menu bar helper, and the display's size and scale (macOS)
-        id: helper
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: bash scripts/spikes/s2-3-check.sh helper
-
-      - name: c. Capture the menu bar before the app starts (macOS)
-        id: baseline
-        if: ${{ !cancelled() && steps.helper.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh baseline
-
-      - name: d. The app starts and its status item appears (macOS)
-        id: launch
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.baseline.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh launch
-
-      - name: e. Capture the menu bar in the light and the dark appearance (macOS)
-        id: capture
-        if: ${{ !cancelled() && steps.launch.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh capture
-
-      - name: f. The icon is drawn in both captures (macOS)
-        id: present
-        if: ${{ !cancelled() && steps.capture.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh present
-
-      - name: f. The same check finds no icon before the app starts (macOS)
-        id: present_refuses
-        if: ${{ !cancelled() && steps.capture.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh present-refuses
-
-      - name: g. Monochrome, and tinted like a system item in each appearance (macOS)
-        id: tint
-        if: ${{ !cancelled() && steps.capture.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh tint
-
-      # Overwrites target/debug/navaja, so it runs after the checks above.
-      - name: h. Build the app again with its icon not a template (macOS)
-        id: control_build
-        if: ${{ !cancelled() && steps.capture.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh control-build
-
-      - name: h. The tint check fails on that build's icon (macOS)
-        id: tint_refuses
-        if: ${{ !cancelled() && steps.control_build.outcome == 'success' }}
-        run: bash scripts/spikes/s2-3-check.sh tint-refuses
-
-      - name: Quit the app and put the appearance back (macOS)
-        if: ${{ always() && runner.os == 'macOS' }}
-        run: bash scripts/spikes/s2-3-check.sh stop
-
-      - name: b. No Navaja icon in the notification area before the app starts (Windows)
-        id: win_before
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 before
-
-      - name: c. The app starts; UI Automation finds its notification-area button (Windows)
-        id: win_launch
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.win_before.outcome == 'success' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 launch
-
-      - name: d. Capture the notification area at the runner's scale (Windows)
-        id: win_capture
-        if: ${{ !cancelled() && steps.win_launch.outcome == 'success' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 capture
-
-      - name: e. An icon is drawn in that button (Windows)
-        id: win_present
-        if: ${{ !cancelled() && steps.win_capture.outcome == 'success' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 present
-
-      - name: e. The same check finds no icon on an empty stretch of the taskbar (Windows)
-        id: win_present_refuses
-        if: ${{ !cancelled() && steps.win_capture.outcome == 'success' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 present-refuses
-
-      - name: Quit the app and put its icon's IsPromoted back (Windows)
-        if: ${{ always() && runner.os == 'Windows' }}
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/spikes/s2-3-tray.ps1 stop
-
-      # tray.rs is put back by control-build itself, or by `stop` if
-      # control-build was cut short with its edit in place.
-      - name: The tree is clean again
-        id: clean
-        if: always()
-        run: |
-          changes=$(git status --porcelain)
-          if [ -n "$changes" ]; then
-            echo "::error::files left after the checks:"
-            printf '%s\n' "$changes"
-            exit 1
-          fi
-
-      # The captures, the rectangles the checks measured (*.rect), so that
-      # `present` and `present-refuses` can run again on the artifact, and
-      # the app's own output (*.log on macOS; navaja.out and .err on Windows).
-      - name: Upload the captures
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: s2-3-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/navaja-s2-3/*.png
-            ${{ runner.temp }}/navaja-s2-3/*.txt
-            ${{ runner.temp }}/navaja-s2-3/*.log
-            ${{ runner.temp }}/navaja-s2-3/*.rect
-            ${{ runner.temp }}/navaja-s2-3/*.out
-            ${{ runner.temp }}/navaja-s2-3/*.err
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: i. Summary
-        if: always()
-        env:
-          OS: ${{ matrix.os }}
-          BUILD: ${{ steps.build.outcome }}
-          HELPER: ${{ steps.helper.outcome }}
-          BASELINE: ${{ steps.baseline.outcome }}
-          LAUNCH: ${{ steps.launch.outcome }}
-          CAPTURE: ${{ steps.capture.outcome }}
-          PRESENT: ${{ steps.present.outcome }}
-          PRESENT_REFUSES: ${{ steps.present_refuses.outcome }}
-          TINT: ${{ steps.tint.outcome }}
-          CONTROL_BUILD: ${{ steps.control_build.outcome }}
-          TINT_REFUSES: ${{ steps.tint_refuses.outcome }}
-          WIN_BEFORE: ${{ steps.win_before.outcome }}
-          WIN_LAUNCH: ${{ steps.win_launch.outcome }}
-          WIN_CAPTURE: ${{ steps.win_capture.outcome }}
-          WIN_PRESENT: ${{ steps.win_present.outcome }}
-          WIN_PRESENT_REFUSES: ${{ steps.win_present_refuses.outcome }}
-          CLEAN: ${{ steps.clean.outcome }}
-        run: |
-          result() {
-            case "$1" in
-              success) echo PASS ;;
-              failure) echo FAIL ;;
-              skipped | '') echo 'not run' ;;
-              *) echo "$1" ;;
-            esac
-          }
-          {
-            echo "### S2.3 tray icon: $OS"
-            echo
-            echo '| Check | Result |'
-            echo '|---|---|'
-            echo "| a. Plain debug build (\`tauri build --debug --no-bundle\`) | $(result "$BUILD") |"
-            if [ "$RUNNER_OS" = macOS ]; then
-              echo "| b. Menu bar helper compiles; display size and scale | $(result "$HELPER") |"
-              echo "| c. Menu bar captured before the app starts (light) | $(result "$BASELINE") |"
-              echo "| d. App starts; its status item appears | $(result "$LAUNCH") |"
-              echo "| e. Menu bar captured in light and dark appearance (read back) | $(result "$CAPTURE") |"
-              echo "| f. Icon drawn in both captures | $(result "$PRESENT") |"
-              echo "| f. Same check finds no icon before the app starts | $(result "$PRESENT_REFUSES") |"
-              echo "| g. Monochrome; tinted like a system item in each appearance | $(result "$TINT") |"
-              echo "| h. Control build, icon not a template | $(result "$CONTROL_BUILD") |"
-              echo "| h. Tint check fails on that icon | $(result "$TINT_REFUSES") |"
-            else
-              echo "| b. No Navaja icon in the notification area before the app starts | $(result "$WIN_BEFORE") |"
-              echo "| c. App starts; UI Automation finds its notification-area button | $(result "$WIN_LAUNCH") |"
-              echo "| d. Notification area captured at the runner's scale | $(result "$WIN_CAPTURE") |"
-              echo "| e. An icon is drawn in that button | $(result "$WIN_PRESENT") |"
-              echo "| e. Same check finds no icon on an empty stretch of the taskbar | $(result "$WIN_PRESENT_REFUSES") |"
-              echo "| Crisp at 100-200 % | needs a person (docs/spikes.md) |"
-            fi
-            echo "| Tree clean | $(result "$CLEAN") |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   # M2a exit check "Copy stays out of Windows clipboard history" (roadmap
   # M2a, Exit). The job turns clipboard history on for the runner's user.
   # Navaja's Copy button must put a fresh UUID on the clipboard, with the
@@ -897,7 +670,7 @@ jobs:
       # packet: the script deletes them, teardown too if a phase failed or
       # timed out first, and the upload leaves them out in case both missed.
       # Anyone who can see the run can download it, so it is kept 14 days.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: s2-7-${{ matrix.os }}
@@ -987,3 +760,181 @@ jobs:
               [ ! -f "$OUT/$phase-findings.md" ] || cat "$OUT/$phase-findings.md"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # S4.1: for each field the Platform trait returns (socket owner, image
+  # path, parent, start time, command line, working directory, user) and each
+  # class of listener, does Navaja get a value or exactly one classified
+  # reason? The probe is an #[ignore]d test,
+  # crates/navaja-ports/tests/s4_1_probe.rs, that asks with the OS calls the
+  # platform modules plan to use (docs/architecture.md §7). Linux and macOS
+  # (scripts/spikes/s4-1.sh): Python listeners as the runner user, as root
+  # and as a second local user, probed as the runner user and as root.
+  # Windows (scripts/spikes/s4-1.ps1, s4-1-listener.ps1): PowerShell
+  # listeners as the runner's account (elevated), a new standard
+  # user, SYSTEM (a scheduled task) and 32-bit (WOW64), plus a protected
+  # process that already listens, probed as the runner's account and as the
+  # standard user. The tables go to the run summary and the JSON to an
+  # artifact. The same-user rows with UAC on need a person on Windows 11
+  # (scripts/spikes/s4-1-person.ps1; docs/spikes.md, S4.1). A cell that fails
+  # is a result, not a failed job: the job fails only when a probe run writes
+  # nothing.
+  # Lifetime: deleted once S4.1 is recorded in docs/spikes.md with the
+  # Windows 11 rows from a person's run (issue #76), together with
+  # scripts/spikes/s4-1.sh, s4-1.ps1, s4-1-listener.ps1 and s4-1-person.ps1,
+  # the probe and its dev-dependencies in crates/navaja-ports/Cargo.toml.
+  s4-1:
+    name: S4.1 port field access matrix (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      # As s2-2: restores ci.yml's cache and never saves.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: ${{ matrix.os }}${{ runner.os == 'macOS' && '-macos14' || '' }}
+          save-if: false
+
+      - name: Probe each listener class (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/spikes/s4-1.sh
+
+      - name: Probe each listener class (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/spikes/s4-1.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-1-${{ matrix.os }}
+          path: ${{ runner.temp }}/s4-1
+          retention-days: 14
+          if-no-files-found: error
+
+  # S4.2: does pcblist_n give the right PID for a root listener to a process
+  # without root? scripts/spikes/s4-2.sh starts a TCP and a UDP listener as
+  # the runner user (the control) and as root (sudo), takes each PID from
+  # `sudo lsof`, and runs the probe, scripts/spikes/s4-2-probe.py, which reads
+  # net.inet.tcp.pcblist_n and net.inet.udp.pcblist_n and prints each
+  # socket's so_uid, so_last_pid and so_e_pid, as the runner user and as
+  # root. `netstat -anv` as the runner user goes beside it. macos-26 is arm64;
+  # the Intel half needs a person (docs/spikes.md, S4.2). The table goes to
+  # the run summary; the JSON, the redacted hex dumps and the netstat lines
+  # go to an artifact and the log. PIDs that don't match are a result, not a
+  # failed job: the job fails only when a probe run can't read or parse a
+  # list.
+  # Lifetime: deleted once S4.2 is recorded in docs/spikes.md with the Intel
+  # row from a person's run (issue #80), together with scripts/spikes/s4-2.sh
+  # and s4-2-probe.py.
+  s4-2:
+    name: S4.2 pcblist_n PIDs without root (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read root listeners' PIDs without root
+        shell: bash
+        run: bash scripts/spikes/s4-2.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-2-macos-26
+          path: ${{ runner.temp }}/s4-2
+          retention-days: 14
+          if-no-files-found: error
+
+  # S4.3a: for a server under a supervisor that restarts it (nodemon,
+  # `node --watch`, dotnet watch, watchexec, uvicorn --reload, pm2 in fork
+  # and cluster mode, and on Linux a systemd system and user unit), does
+  # `explain` choose the topmost socket holder (R, which the kill takes) and
+  # name the supervisor above it? scripts/spikes/s4-3.sh (Linux, macOS) and
+  # s4-3.ps1 (Windows) start each one at its pinned version, take the
+  # server's PID from the server itself and the supervisor's from the tree,
+  # capture the port with `cargo xtask capture-ports --keep-args`, and run
+  # the check, crates/navaja-ports/tests/s4_3_check.rs, on every capture.
+  # On Linux it also captures again #85's two shell-started controls. The
+  # table goes to the run summary; the fixtures are printed as base64 lines
+  # (FIXTURE <path> <base64>) so they can be committed from the log, and go
+  # to an artifact with the why texts. A row that fails is a result, not a
+  # failed job.
+  # Lifetime: deleted once S4.3 is recorded in docs/spikes.md and S4.3b
+  # decides how the restart is handled (issue #89), together with
+  # scripts/spikes/s4-3* and crates/navaja-ports/tests/s4_3_check.rs.
+  s4-3:
+    name: S4.3a supervisors (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      # As s2-2: restores ci.yml's cache and never saves.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: ${{ matrix.os }}${{ runner.os == 'macOS' && '-macos14' || '' }}
+          save-if: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Start each supervisor and check explain (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/spikes/s4-3.sh
+
+      - name: Start each supervisor and check explain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/spikes/s4-3.ps1
+
+      - name: Summary and fixtures
+        if: always()
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/s4-3"
+          mkdir -p "$out/fixtures"
+          {
+            echo "### S4.3a supervisors, ${{ matrix.os }}"
+            echo
+            if [ -f "$out/os.txt" ]; then sed 's/^/    /' "$out/os.txt"; echo; fi
+            cat "$out"/s4-3-*.md 2>/dev/null || echo "The check wrote no table."
+          } >> "$GITHUB_STEP_SUMMARY"
+          git status --porcelain --untracked-files=all -- crates/navaja-ports/tests/fixtures/captured |
+            sed 's/^...//' | while IFS= read -r f; do
+              cp "$f" "$out/fixtures/"
+              printf 'FIXTURE %s %s\n' "$f" "$(base64 < "$f" | tr -d '\n\r')"
+            done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-3-${{ matrix.os }}
+          path: ${{ runner.temp }}/s4-3
+          retention-days: 14
+          if-no-files-found: error

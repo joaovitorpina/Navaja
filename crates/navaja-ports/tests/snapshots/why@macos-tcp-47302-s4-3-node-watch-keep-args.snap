@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47302-s4-3-node-watch-keep-args.json
+---
+Port 47302 (TCP) is held by node (PID 3881), running 0s
+  started from  /private/tmp/s4-3/srv
+  launched by   ... > bash > bash > node > node
+  command       ~/hostedtoolcache/node/24.22.3/arm64/bin/node server.js
+
+To free it:  pd kill 47302

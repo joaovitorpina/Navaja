@@ -12,8 +12,12 @@ use anyhow::{Context, Result, bail};
 
 use crate::util::{cargo, report, root};
 
-/// Crates whose `ts` feature exports bindings.
-const CRATES: &[&str] = &["navaja-core", "navaja"];
+/// Crates whose `ts` feature exports bindings. Every workspace crate with a
+/// `ts` feature belongs here (the `crates_with_a_ts_feature_are_exported`
+/// test checks it). ts-rs writes all of them into the one flat
+/// `app/src/bindings/` folder, so exported type names must be unique across
+/// these crates.
+const CRATES: &[&str] = &["navaja-core", "navaja-ports", "navaja"];
 
 pub fn run(check: bool) -> Result<()> {
     let root = root();
@@ -101,4 +105,33 @@ fn compare(committed: &Path, fresh: &Path) -> Result<Vec<String>> {
         ));
     }
     Ok(problems)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use cargo_metadata::MetadataCommand;
+
+    use super::CRATES;
+
+    /// A crate that derives bindings but is missing from `CRATES` would ship
+    /// types the front end can't import, and `bindings --check` would never
+    /// notice.
+    #[test]
+    fn crates_with_a_ts_feature_are_exported() {
+        let metadata = MetadataCommand::new()
+            .manifest_path(crate::util::root().join("Cargo.toml"))
+            .no_deps()
+            .exec()
+            .expect("cargo metadata");
+        let with_ts: BTreeSet<&str> = metadata
+            .workspace_packages()
+            .into_iter()
+            .filter(|p| p.features.contains_key("ts"))
+            .map(|p| p.name.as_str())
+            .collect();
+        let exported: BTreeSet<&str> = CRATES.iter().copied().collect();
+        assert_eq!(with_ts, exported);
+    }
 }

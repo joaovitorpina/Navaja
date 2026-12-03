@@ -1,0 +1,67 @@
+{
+  "port": 47307,
+  "proto": "tcp",
+  "nowMs": 1796289890785,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 47307,
+      "pid": {
+        "value": 8980
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796289890016
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796289890784,
+    "rows": [
+      {
+        "pid": 8980,
+        "ppid": 2288,
+        "startedMs": {
+          "value": 1796289886508
+        },
+        "image": {
+          "value": "C:\\hostedtoolcache\\windows\\node\\24.22.3\\x64\\node.exe"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 8980,
+      "startedMs": {
+        "value": 1796289886508
+      },
+      "name": {
+        "value": "node.exe"
+      },
+      "exe": {
+        "value": "C:\\hostedtoolcache\\windows\\node\\24.22.3\\x64\\node.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\hostedtoolcache\\windows\\node\\24.22.3\\x64\\node.exe",
+          "C:\\s4-3\\npm\\node_modules\\pm2\\lib\\Daemon.js"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": {
+        "value": "D:\\a\\Navaja\\Navaja"
+      }
+    }
+  ],
+  "findings": []
+}

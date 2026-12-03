@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47304-s4-3-watchexec-keep-args.json
+---
+{
+  "port": 47304,
+  "proto": "tcp",
+  "takenMs": 1796290446581,
+  "root": {
+    "pid": 4085,
+    "startedMs": 1796290445887
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4085,
+        "startedMs": 1796290445887
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 4068,
+      "name": {
+        "value": "watchexec"
+      },
+      "kind": "watchexec",
+      "holds": false
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

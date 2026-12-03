@@ -161,8 +161,10 @@ fn option_values(option: &OptionSpec) -> Vec<Value> {
 }
 
 /// The generic views' contract with the tool's input type: defaults, every
-/// choice and both integer bounds are accepted, and outputs pass the debug
-/// checks.
+/// choice, both toggle values and both integer bounds are accepted, and
+/// outputs pass the debug checks. Neither the defaults nor any single option
+/// value may fail with `core.invalid_input`, `core.invalid_output` or
+/// `core.panicked`.
 #[test]
 fn generic_views_inputs_are_accepted() {
     let registry = registry();
@@ -202,10 +204,12 @@ fn generic_views_inputs_are_accepted() {
                     let mut input = base.clone();
                     input.insert(option.key.clone(), value.clone());
                     if let Err(error) = run(input) {
-                        assert_ne!(
-                            error.code,
-                            ErrorCode::INVALID_INPUT,
-                            "{}.{mode}: option {}={value} rejected",
+                        assert!(
+                            !matches!(
+                                error.code.as_str(),
+                                "core.invalid_input" | "core.invalid_output" | "core.panicked"
+                            ),
+                            "{}.{mode}: option {}={value}: {error}",
                             meta.id,
                             option.key
                         );

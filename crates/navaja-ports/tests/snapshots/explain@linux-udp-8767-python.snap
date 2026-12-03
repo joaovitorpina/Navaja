@@ -1,0 +1,98 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "holder": {
+    "pid": {
+      "value": 4527
+    },
+    "uid": {
+      "value": 1001
+    },
+    "pidReused": false,
+    "name": {
+      "value": "python3.12"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796289835220
+    },
+    "uptimeMs": {
+      "value": 800
+    },
+    "cwd": {
+      "value": "~/work/Navaja/Navaja"
+    },
+    "command": {
+      "value": [
+        "python3",
+        "<redacted>",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 1924,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 1981,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 2001,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 2364,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 2365,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 4527,
+            "name": {
+              "value": "python3.12"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

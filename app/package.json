@@ -14,7 +14,14 @@
     "e2e": "wdio run e2e/wdio.conf.ts"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@internationalized/date": "^3.8.1",
+    "@lezer/highlight": "^1.2.5",
     "@tauri-apps/api": "2.12.1",
     "bits-ui": "^2.19.4"
   },
@@ -32,6 +39,7 @@
     "@wdio/mocha-framework": "^9.32.0",
     "@wdio/spec-reporter": "^9.32.0",
     "@wdio/tauri-service": "^1.4.0",
+    "axe-core": "^4.14.1",
     "eslint": "^10.11.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-svelte": "^3.23.0",

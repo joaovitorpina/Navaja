@@ -1,8 +1,11 @@
+import { EditorView } from '@codemirror/view';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import type { ToolMeta } from '$bindings/ToolMeta';
 import App from './App.svelte';
 import { router } from './lib/router.svelte';
-import { catalog, mockApp } from './test/fixtures';
+import { expectNoAxeViolations } from './test/axe';
+import { catalog, envelopeBytes, mockApp, transformTool, uuidTool } from './test/fixtures';
 
 const countError = {
   err: {
@@ -422,5 +425,246 @@ describe('repository link, logs and quit', () => {
       'Navaja could not quit.',
     );
     expect(commandsCalled(calls, 'quit')).toEqual(['quit', 'quit']);
+  });
+});
+
+describe('panes (F6)', () => {
+  const f6 = (shiftKey = false) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'F6', code: 'F6', shiftKey });
+
+  // jsdom loads no CSS, so the focus ring itself (app.css) is checked on the
+  // running app; here, focus has to land on an element that can show it.
+  function focused(): HTMLElement {
+    const active = document.activeElement as HTMLElement;
+    expect(active).not.toBe(document.body);
+    return active;
+  }
+
+  async function openTransform() {
+    mockApp({
+      commands: { list_tools: () => ({ ...catalog, tools: [...catalog.tools, transformTool] }) },
+    });
+    router.go({ kind: 'tool', id: 'fmt' });
+    render(App);
+    await screen.findByRole('radio', { name: 'Format' });
+    return {
+      nav: screen.getByRole('navigation', { name: 'Tools' }),
+      editor: screen.getByRole('textbox', { name: 'Input' }),
+      output: screen.getByRole('group', { name: 'Output' }),
+    };
+  }
+
+  it('moves from the sidebar to main, the input and the output, then wraps', async () => {
+    const { nav, editor, output } = await openTransform();
+
+    await f6();
+    expect(nav.contains(focused())).toBe(true);
+    await f6();
+    expect(focused()).toBe(screen.getByRole('radio', { name: 'Format' }));
+    await f6();
+    expect(focused()).toBe(editor);
+    // Nothing to focus in the output yet, so the pane itself takes focus.
+    await f6();
+    expect(focused()).toBe(output);
+    expect(output.getAttribute('tabindex')).toBe('-1');
+    await f6();
+    expect(nav.contains(focused())).toBe(true);
+    // Focusable only while it holds focus: a click there won't focus it.
+    expect(output.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('goes backwards with Shift+F6 and wraps from the first pane to the last', async () => {
+    const { nav, editor, output } = await openTransform();
+
+    screen.getByRole('link', { name: 'Navaja' }).focus();
+    await f6(true);
+    expect(focused()).toBe(output);
+    await f6(true);
+    expect(focused()).toBe(editor);
+    await f6(true);
+    expect(focused()).toBe(screen.getByRole('radio', { name: 'Format' }));
+    await f6(true);
+    expect(nav.contains(focused())).toBe(true);
+  });
+
+  it('leaves the CodeMirror input instead of being kept by it', async () => {
+    const { editor, output } = await openTransform();
+    const view = EditorView.findFromDOM(editor);
+
+    editor.focus();
+    const kept = await fireEvent.keyDown(editor, { key: 'F6', code: 'F6' });
+    expect(kept).toBe(false); // default prevented
+    expect(focused()).toBe(output);
+    expect(view?.state.doc.toString()).toBe('');
+
+    await f6(true);
+    expect(focused()).toBe(editor);
+  });
+
+  it('goes back to where focus was in a pane', async () => {
+    const { editor } = await openTransform();
+
+    const strict = screen.getByRole('checkbox', { name: 'Strict' });
+    strict.focus();
+    await f6();
+    expect(focused()).toBe(editor);
+    await f6(true);
+    expect(focused()).toBe(strict);
+  });
+
+  it('cycles the sidebar and main on a page without a tool', async () => {
+    mockApp({});
+    router.go({ kind: 'about' });
+    render(App);
+    const nav = await screen.findByRole('navigation', { name: 'Tools' });
+    const main = screen.getByRole('main');
+
+    await f6();
+    expect(nav.contains(focused())).toBe(true);
+    await f6();
+    expect(main.contains(focused())).toBe(true);
+    await f6();
+    expect(nav.contains(focused())).toBe(true);
+  });
+
+  it('does nothing while the palette is open, or with Ctrl', async () => {
+    mockApp({});
+    router.go({ kind: 'home' });
+    render(App);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Search all tools' }));
+    const dialog = await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const before = document.activeElement;
+    await f6();
+    expect(document.activeElement).toBe(before);
+
+    await fireEvent.keyDown(before ?? document.body, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const filter = screen.getByRole('searchbox', { name: 'Filter tools' });
+    filter.focus();
+    await fireEvent.keyDown(filter, { key: 'F6', code: 'F6', ctrlKey: true });
+    expect(document.activeElement).toBe(filter);
+  });
+});
+
+describe('axe', () => {
+  /** The catalog plus one tool whose UiSpec is `ui`. */
+  const withTool = (ui: ToolMeta['ui']) => ({
+    list_tools: () => ({
+      ...catalog,
+      tools: [...catalog.tools, { ...uuidTool, id: 'extra', name: 'Extra tool', ui }],
+    }),
+  });
+
+  it('finds nothing on Home', async () => {
+    mockApp({});
+    router.go({ kind: 'home' });
+    render(App);
+    await screen.findByRole('heading', { name: 'Navaja', level: 1 });
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on Settings', async () => {
+    mockApp({});
+    router.go({ kind: 'settings' });
+    render(App);
+    await screen.findByLabelText('Theme');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on About', async () => {
+    mockApp({});
+    router.go({ kind: 'about' });
+    render(App);
+    await screen.findByText('Version 0.0.0');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on a generator, its output and an error', async () => {
+    mockApp({ runResult: (i) => (i === 0 ? { ok: { uuids: 'A' } } : countError) });
+    router.go({ kind: 'tool', id: 'uuid' });
+    render(App);
+    await screen.findByText('A');
+    await expectNoAxeViolations(document.body, { page: true });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('alert');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on a transform, its outputs and an error', async () => {
+    mockApp({
+      commands: {
+        list_tools: () => ({ ...catalog, tools: [...catalog.tools, transformTool] }),
+        run_tool: () => envelopeBytes(countError),
+      },
+    });
+    router.go({ kind: 'tool', id: 'fmt' });
+    render(App);
+    await screen.findByRole('radio', { name: 'Format' });
+    await expectNoAxeViolations(document.body, { page: true });
+
+    const box = screen.getByRole('textbox', { name: 'Input' });
+    EditorView.findFromDOM(box)?.dispatch({ changes: { from: 0, insert: '{}' } });
+    await screen.findByRole('alert', {}, { timeout: 2000 });
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the open palette', async () => {
+    mockApp({ search: () => [{ id: 'uuid', score: 0 }] });
+    router.go({ kind: 'home' });
+    render(App);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Search all tools' }));
+    await screen.findByRole('option');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the filtered sidebar', async () => {
+    mockApp({ search: () => [{ id: 'uuid', score: 0 }] });
+    router.go({ kind: 'home' });
+    render(App);
+    const filter = await screen.findByRole('searchbox', { name: 'Filter tools' });
+    await fireEvent.input(filter, { target: { value: 'uid' } });
+    await screen.findByRole('list', { name: 'Matching tools' });
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing in the elevated banner', async () => {
+    mockApp({ elevated: true });
+    router.go({ kind: 'home' });
+    render(App);
+    await screen.findByRole('status');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing on the start failure', async () => {
+    mockApp({ commands: { list_tools: fails('registry unavailable') } });
+    render(App);
+    await screen.findByRole('alert');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing for an unknown tool', async () => {
+    mockApp({});
+    router.go({ kind: 'tool', id: 'nope' });
+    render(App);
+    await screen.findByText('No such tool.');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing when a custom view is missing from the build', async () => {
+    mockApp({ commands: withTool({ kind: 'custom', view: 'extra' }) });
+    router.go({ kind: 'tool', id: 'extra' });
+    render(App);
+    await screen.findByText('This tool’s view is missing from this build.');
+    await expectNoAxeViolations(document.body, { page: true });
+  });
+
+  it('finds nothing for a view this version does not support', async () => {
+    mockApp({ commands: withTool({ kind: 'unsupported' }) });
+    router.go({ kind: 'tool', id: 'extra' });
+    render(App);
+    await screen.findByText('This tool needs a newer version of Navaja.');
+    await expectNoAxeViolations(document.body, { page: true });
   });
 });

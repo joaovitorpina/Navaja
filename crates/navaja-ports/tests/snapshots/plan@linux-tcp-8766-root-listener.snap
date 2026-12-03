@@ -1,0 +1,25 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8766-root-listener.json
+---
+{
+  "port": 8766,
+  "proto": "tcp",
+  "takenMs": 1796287035103,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "unattributed",
+      "reason": "needs_root"
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": [
+    {
+      "unavailable": "needs_root"
+    }
+  ]
+}

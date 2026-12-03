@@ -1,0 +1,44 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8766-root-listener.json
+---
+{
+  "port": 8766,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "unavailable": "needs_root"
+    },
+    "uid": {
+      "value": 0
+    },
+    "pidReused": false,
+    "name": {
+      "unavailable": "needs_root"
+    },
+    "user": {
+      "unavailable": "needs_root"
+    },
+    "startedMs": {
+      "unavailable": "needs_root"
+    },
+    "uptimeMs": {
+      "unavailable": "needs_root"
+    },
+    "cwd": {
+      "unavailable": "needs_root"
+    },
+    "command": {
+      "unavailable": "needs_root"
+    },
+    "launchedBy": {
+      "unavailable": "needs_root"
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill_elevated",
+    "reason": "needs_root"
+  }
+}
