@@ -366,7 +366,7 @@ pub trait ContainerEngine: Send + Sync { fn published(&self) -> …; fn stop(&se
 |---|---|---|
 | Windows | `GetExtendedTcpTable` and `GetExtendedUdpTable`, with the socket's `liCreateTimestamp` | Toolhelp; the command line from `ProcessCommandLineInformation` (a PEB read where that call is missing); the working directory, for `why` only, from a PEB read (the 32-bit PEB for a WOW64 process), whose offsets live in `sys/windows/peb.rs` (spike S4.1) |
 | Linux | `/proc/net` and fd inodes (procfs) | `/proc/<pid>` |
-| macOS | libproc; `pcblist_n` only if spike S4.2 passes | `sysctl KERN_PROC_PID` |
+| macOS | `pcblist_n` lists every socket with its uid (spike S4.2); libproc finds the holders among the processes Navaja may read | `sysctl KERN_PROC_PID`; libproc for the image; `KERN_PROCARGS2` for the command line; `PROC_PIDVNODEPATHINFO` for the working directory |
 
 rustix provides signals and pidfd on Unix.
 
@@ -376,6 +376,12 @@ rustix provides signals and pidfd on Unix.
 - UDP means bound sockets that aren't connected; a connected one is a client's, on a port the kernel picked.
 - The systemd unit comes from the cgroup path, as a system unit or a user unit (`systemctl --user`). A process in a `.scope`, such as a terminal tab or a login session, has no unit.
 - Start times use the boot time read once per run, so a `ProcId` stays the same between snapshots even when the wall clock is adjusted.
+
+**macOS details (#81):**
+- The kernel's lists (`net.inet.{tcp,udp}.pcblist_n`) give every listener and bound UDP socket with its uid, root's included, without root. libproc gives the PID only for processes Navaja may read (its own user's), so any other socket keeps its uid with PID `NeedsRoot`, as on Linux. #82 reads the PID the lists also carry.
+- A list whose layout Navaja doesn't recognise fails the query (`QueryFailed`) rather than answering with only the sockets libproc can see.
+- A socket fd matches a list entry by the kernel's socket handle when both have one, so two `SO_REUSEPORT` sockets on one port keep their own holders, and one held by several processes comes back once per holder.
+- The command line (`KERN_PROCARGS2`) and working directory of another user's process need root (spike S4.1); the kernel's (PID 0) are `Protected`, a zombie's `Exited`.
 
 **From facts to text:**
 - `gather()` collects `Facts`, and `explain()` is pure.

@@ -114,48 +114,6 @@ fn socket_query_defaults_to_tcp_on_every_port() {
     assert_eq!(q.port, None);
 }
 
-/// macOS stays a stub until #81; Linux and Windows have their own tests in
-/// `sys/linux/tests.rs` (#77) and `sys/windows/tests.rs` (#78).
-#[test]
-#[cfg(target_os = "macos")]
-fn native_platform_is_a_stub_until_its_issue() {
-    let p = sys::native();
-    let not_supported = PortsError::not_supported();
-
-    assert_eq!(p.sockets(&SocketQuery::default()), Err(not_supported));
-    let both = SocketQuery {
-        tcp: true,
-        udp: true,
-        port: Some(5000),
-    };
-    assert_eq!(p.sockets(&both), Err(not_supported));
-    assert_eq!(p.process_table(), Err(not_supported));
-
-    let basic = p.process(1, Detail::Basic);
-    assert_eq!(
-        basic,
-        ProcessInfo::unavailable(1, Detail::Basic, Reason::NotSupported)
-    );
-    assert_eq!(basic.cwd, None);
-    let why = p.process(1, Detail::Why);
-    assert_eq!(why.cwd, Some(Field::Unavailable(Reason::NotSupported)));
-    assert_eq!(why.exe, Field::Unavailable(Reason::NotSupported));
-
-    assert!(p.findings(5000, Proto::Tcp, &sample_facts()).is_empty());
-    assert_eq!(
-        p.signal(
-            ProcId {
-                pid: 1,
-                started_ms: 0
-            },
-            Signal::Term
-        ),
-        Err(KillError::Unavailable {
-            reason: Reason::NotSupported
-        })
-    );
-}
-
 /// The process behind BRIEF.md's first target output, written by hand.
 fn sample_facts() -> Facts {
     let started = 1_764_700_000_000;

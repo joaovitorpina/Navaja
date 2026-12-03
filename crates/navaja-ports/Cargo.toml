@@ -24,6 +24,14 @@ ts-rs = { workspace = true, optional = true }
 libc = "0.2.190"
 procfs = { version = "0.18.0", default-features = false }
 
+# sys/macos (#81): libproc for each process's socket fds and image path,
+# libc for sysctl (KERN_PROC_PID, KERN_PROCARGS2, pcblist_n), the working
+# directory and getpwuid_r (ADR 0001). libproc's build script runs bindgen
+# against the SDK's libproc.h, which the macOS runner's Xcode tools provide.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.190"
+libproc = "0.14.11"
+
 # sys/windows (#78, #79): owner tables, Toolhelp, process times, image and
 # token (ADR 0001); NtQueryInformationProcess (Wdk_System_Threading, which
 # ADR 0001's list lacks) and ReadProcessMemory for the command line and the
