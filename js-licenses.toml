@@ -43,6 +43,11 @@ license = "BlueOak-1.0.0"
 reason = "Test-only (jsdom); permissive, OSI-approved"
 
 [[exception]]
+package = "@isaacs/nonrecursive-glob-match"
+license = "BlueOak-1.0.0"
+reason = "Lint-only (minimatch under typescript-eslint); permissive, OSI-approved"
+
+[[exception]]
 package = "@promptbook/utils"
 license = "CC-BY-4.0"
 reason = "Test-only (WebdriverIO, through locate-app); attribution-only"
