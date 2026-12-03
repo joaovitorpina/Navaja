@@ -236,3 +236,44 @@ proptest! {
         }
     }
 }
+
+// TEMPORARY, removed before merge: records certutil's output on the Windows
+// CI runner. It always fails, so the log shows what certutil printed.
+#[cfg(windows)]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "temporary: records certutil output"
+)]
+fn temporary_record_certutil() {
+    let dir = std::env::temp_dir().join("navaja-hash-vectors");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut log = String::new();
+    let mut mismatches = 0;
+    for vector in VECTORS {
+        let path = dir.join(vector.file);
+        std::fs::write(&path, vector.input().as_bytes()).unwrap();
+        for (algorithm, expected) in ["MD5", "SHA1", "SHA256", "SHA512"]
+            .into_iter()
+            .zip(vector.digests())
+        {
+            let out = std::process::Command::new("certutil")
+                .arg("-hashfile")
+                .arg(&path)
+                .arg(algorithm)
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+            let printed = stdout.lines().nth(1).unwrap_or("").trim().to_owned();
+            let same = printed == expected;
+            if !same {
+                mismatches += 1;
+            }
+            log.push_str(&format!(
+                "== certutil -hashfile {} {algorithm} (same: {same})\n{stdout}\n",
+                vector.file
+            ));
+        }
+    }
+    panic!("CERTUTIL_RECORD mismatches={mismatches}\n{log}");
+}
