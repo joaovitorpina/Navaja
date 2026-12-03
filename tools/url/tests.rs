@@ -48,10 +48,7 @@ fn component_is_the_default_style() {
 // is upper case (§2.1).
 #[test]
 fn component_keeps_only_unreserved_characters() {
-    assert_eq!(
-        encode_with("AZaz09-._~", "component"),
-        "AZaz09-._~"
-    );
+    assert_eq!(encode_with("AZaz09-._~", "component"), "AZaz09-._~");
     assert_eq!(
         encode_with(" !\"#$%&'()*+,/:;<=>?@[\\]^`{|}", "component"),
         "%20%21%22%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3C%3D%3E%3F%40%5B%5C%5D%5E%60%7B%7C%7D"
@@ -180,7 +177,11 @@ fn messages_never_repeat_the_input() {
                 run_single(TOOL, "decode", json!({ "input": text, "style": style })).unwrap_err();
             assert_eq!(error.code.as_str(), "url.invalid_escape", "{text:?}");
             assert!(!error.message.contains(canary), "{}", error.message);
-            assert!(!error.message.contains(['é', 'z', 'Q']), "{}", error.message);
+            assert!(
+                !error.message.contains(['é', 'z', 'Q']),
+                "{}",
+                error.message
+            );
             let details = error.details.unwrap().to_string();
             assert!(!details.contains(canary), "{details}");
         }
