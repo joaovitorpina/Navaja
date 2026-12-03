@@ -1,0 +1,99 @@
+{
+  "euid": 0,
+  "python_machine": "x86_64",
+  "macos": "15.7.9",
+  "lists": {
+    "net.inet.tcp.pcblist_n": {
+      "bytes": 18528,
+      "sockets": 30
+    },
+    "net.inet.udp.pcblist_n": {
+      "bytes": 5352,
+      "sockets": 13
+    }
+  },
+  "sockets": [
+    {
+      "proto": "tcp",
+      "port": 47202,
+      "local_address": "127.0.0.1",
+      "ip_version": 4,
+      "so_type": 1,
+      "listening": true,
+      "xso_protocol": 6,
+      "xso_family": 2,
+      "so_uid": 0,
+      "so_last_pid": 1379,
+      "so_e_pid": 0,
+      "item_lengths": {
+        "0x10": 104,
+        "0x1": 104,
+        "0x2": 32,
+        "0x4": 32,
+        "0x8": 136,
+        "0x20": 204
+      }
+    },
+    {
+      "proto": "tcp",
+      "port": 47201,
+      "local_address": "127.0.0.1",
+      "ip_version": 4,
+      "so_type": 1,
+      "listening": true,
+      "xso_protocol": 6,
+      "xso_family": 2,
+      "so_uid": 501,
+      "so_last_pid": 1371,
+      "so_e_pid": 0,
+      "item_lengths": {
+        "0x10": 104,
+        "0x1": 104,
+        "0x2": 32,
+        "0x4": 32,
+        "0x8": 136,
+        "0x20": 204
+      }
+    },
+    {
+      "proto": "udp",
+      "port": 47204,
+      "local_address": "127.0.0.1",
+      "ip_version": 4,
+      "so_type": 2,
+      "listening": false,
+      "xso_protocol": 17,
+      "xso_family": 2,
+      "so_uid": 0,
+      "so_last_pid": 1380,
+      "so_e_pid": 0,
+      "item_lengths": {
+        "0x10": 104,
+        "0x1": 104,
+        "0x2": 32,
+        "0x4": 32,
+        "0x8": 136
+      }
+    },
+    {
+      "proto": "udp",
+      "port": 47203,
+      "local_address": "127.0.0.1",
+      "ip_version": 4,
+      "so_type": 2,
+      "listening": false,
+      "xso_protocol": 17,
+      "xso_family": 2,
+      "so_uid": 501,
+      "so_last_pid": 1373,
+      "so_e_pid": 0,
+      "item_lengths": {
+        "0x10": 104,
+        "0x1": 104,
+        "0x2": 32,
+        "0x4": 32,
+        "0x8": 136
+      }
+    }
+  ]
+}
