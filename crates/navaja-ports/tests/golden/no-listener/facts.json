@@ -1,0 +1,12 @@
+{
+  "port": 5000,
+  "proto": "tcp",
+  "nowMs": 1764763200000,
+  "sockets": [],
+  "table": {
+    "takenMs": 1764763199990,
+    "rows": []
+  },
+  "processes": [],
+  "findings": []
+}

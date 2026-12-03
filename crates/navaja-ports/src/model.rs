@@ -303,6 +303,32 @@ pub enum UnitScope {
     User,
 }
 
+/// Why a parent chain ([`crate::gather::walk`]) ended above its last
+/// process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum ChainEnd {
+    /// The process table doesn't list the last process.
+    NotListed,
+    /// The last process has no parent (PID 0 or 1, or a parent the OS
+    /// doesn't report).
+    NoParent,
+    /// The parent has exited: the table doesn't list `ppid`, or the process
+    /// it lists under that number started after its child, so the PID was
+    /// reused.
+    ParentGone { ppid: u32 },
+    /// A start time on either side of the edge is unavailable, so the edge
+    /// can't be checked.
+    Unverified { ppid: u32, reason: Reason },
+    /// `ppid` is already in the chain.
+    Loop { ppid: u32 },
+}
+
 /// Everything known about one port at one moment. `gather()` collects it,
 /// and `explain()` and `render` read nothing else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

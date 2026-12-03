@@ -1,0 +1,8 @@
+Port 8000 (TCP) is held by gunicorn (PID 2200), running 1d 2h
+  started from  /srv/app
+  launched by   systemd > gunicorn
+  command       /srv/app/.venv/bin/python3 /srv/app/.venv/bin/gunicorn --workers 2 --bind 0.0.0.0:8000 app:app
+  systemd unit  app.service
+  also held by  gunicorn (PID 2211), gunicorn (PID 2212)
+
+To free it:  systemctl stop app.service

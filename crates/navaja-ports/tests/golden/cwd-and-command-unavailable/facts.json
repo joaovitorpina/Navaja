@@ -1,0 +1,84 @@
+{
+  "port": 3000,
+  "proto": "tcp",
+  "nowMs": 1764763200000,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 3000,
+      "pid": {
+        "value": 4321
+      },
+      "uid": {
+        "value": 1001
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1764763199985,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1763899200000
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd"
+        }
+      },
+      {
+        "pid": 4300,
+        "ppid": 1,
+        "startedMs": {
+          "unavailable": "needs_root"
+        },
+        "image": {
+          "unavailable": "needs_root"
+        }
+      },
+      {
+        "pid": 4321,
+        "ppid": 4300,
+        "startedMs": {
+          "value": 1764485988000
+        },
+        "image": {
+          "unavailable": "needs_root"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 4321,
+      "startedMs": {
+        "value": 1764485988000
+      },
+      "name": {
+        "value": "node"
+      },
+      "exe": {
+        "unavailable": "needs_root"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "alice"
+      },
+      "cwd": {
+        "unavailable": "needs_root"
+      }
+    }
+  ],
+  "findings": []
+}

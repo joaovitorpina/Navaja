@@ -1,0 +1,237 @@
+{
+  "port": 8000,
+  "proto": "tcp",
+  "nowMs": 1764763200000,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 8000,
+      "pid": {
+        "value": 2211
+      },
+      "uid": {
+        "value": 998
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 8000,
+      "pid": {
+        "value": 2200
+      },
+      "uid": {
+        "value": 998
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 8000,
+      "pid": {
+        "value": 2212
+      },
+      "uid": {
+        "value": 998
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1764763199988,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1763899200000
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd"
+        }
+      },
+      {
+        "pid": 2200,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1764669600000
+        },
+        "image": {
+          "value": "/srv/app/.venv/bin/python3"
+        }
+      },
+      {
+        "pid": 2211,
+        "ppid": 2200,
+        "startedMs": {
+          "value": 1764669600900
+        },
+        "image": {
+          "value": "/srv/app/.venv/bin/python3"
+        }
+      },
+      {
+        "pid": 2212,
+        "ppid": 2200,
+        "startedMs": {
+          "value": 1764669600950
+        },
+        "image": {
+          "value": "/srv/app/.venv/bin/python3"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 2211,
+      "startedMs": {
+        "value": 1764669600900
+      },
+      "name": {
+        "value": "gunicorn"
+      },
+      "exe": {
+        "value": "/srv/app/.venv/bin/python3"
+      },
+      "cmdline": {
+        "value": [
+          "/srv/app/.venv/bin/python3",
+          "/srv/app/.venv/bin/gunicorn",
+          "--workers",
+          "2",
+          "--bind",
+          "0.0.0.0:8000",
+          "app:app"
+        ]
+      },
+      "user": {
+        "value": "app"
+      },
+      "cwd": {
+        "value": "/srv/app"
+      }
+    },
+    {
+      "pid": 2200,
+      "startedMs": {
+        "value": 1764669600000
+      },
+      "name": {
+        "value": "gunicorn"
+      },
+      "exe": {
+        "value": "/srv/app/.venv/bin/python3"
+      },
+      "cmdline": {
+        "value": [
+          "/srv/app/.venv/bin/python3",
+          "/srv/app/.venv/bin/gunicorn",
+          "--workers",
+          "2",
+          "--bind",
+          "0.0.0.0:8000",
+          "app:app"
+        ]
+      },
+      "user": {
+        "value": "app"
+      },
+      "cwd": {
+        "value": "/srv/app"
+      }
+    },
+    {
+      "pid": 2212,
+      "startedMs": {
+        "value": 1764669600950
+      },
+      "name": {
+        "value": "gunicorn"
+      },
+      "exe": {
+        "value": "/srv/app/.venv/bin/python3"
+      },
+      "cmdline": {
+        "value": [
+          "/srv/app/.venv/bin/python3",
+          "/srv/app/.venv/bin/gunicorn",
+          "--workers",
+          "2",
+          "--bind",
+          "0.0.0.0:8000",
+          "app:app"
+        ]
+      },
+      "user": {
+        "value": "app"
+      },
+      "cwd": {
+        "value": "/srv/app"
+      }
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1763899200000
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "value": "/usr/lib/systemd/systemd"
+      },
+      "cmdline": {
+        "value": [
+          "/sbin/init",
+          "splash"
+        ]
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": [
+    {
+      "kind": "systemd_unit",
+      "pid": 2211,
+      "unit": "app.service",
+      "scope": "system"
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2200,
+      "unit": "app.service",
+      "scope": "system"
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2212,
+      "unit": "app.service",
+      "scope": "system"
+    }
+  ]
+}

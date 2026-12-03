@@ -393,10 +393,20 @@ rustix provides signals and pidfd on Unix.
 - `list::DEV_PORTS` flags TCP rows on the ports dev servers and debuggers use by default: 1313 (Hugo), 1420 (Tauri's Vite template), 3000 and 3001 (Next.js, Nuxt, Rails, Express), 4000 (Phoenix, Jekyll), 4173 (vite preview), 4200 (Angular), 4321 (Astro), 5000 and 5001 (Flask, ASP.NET Core), 5173 (Vite), 5500 (VS Code Live Server), 6006 (Storybook), 8000 (Django, uvicorn, `python -m http.server`), 8080 (webpack-dev-server, Spring Boot, Tomcat), 8081 (Metro), 8787 (wrangler), 8888 (Jupyter) and 9229 (Node.js inspector). Databases and other services that also run outside development are left out.
 
 **From facts to text:**
-- `gather()` collects `Facts`, and `explain()` is pure.
-- `render::why_text()` returns a String. It reproduces both target outputs in `BRIEF.md` byte for byte, which the golden tests check.
+- `gather()` collects `Facts`, and `explain()` is pure: it takes `&Facts` alone, calls no `Platform` method and reads no clock, since uptimes are measured to `Facts::now_ms`.
+- `explain()` returns an `Explanation` (#84): the holder, which is the first socket holder that no other holder launched (the topmost holder, R for the kill), the port's other holders, and the suggested `Fix`. A holder has its PID, uid, name (the image's file name when the platform gave none), user, start time, uptime, working directory, masked command line, parent chain oldest first with why it ended (`ChainEnd`), and its systemd unit, its own or its nearest ancestor's. Sockets with no PID merge by reason and uid, as in the list. A reused PID's holder keeps its PID, and every other field is `Exited`.
+- The fix is `Kill`, `StopUnit` when a systemd unit runs the holder (`systemctl [--user] stop <unit>`), `KillElevated` for a socket that can't be attributed without root or elevation, `Unavailable` with a reason for the kernel's sockets, PIDs 0, 1 and 4, and a reused PID (#87 decides what may be killed), or `Nothing` when nothing holds the port.
+- `render::why_text()` returns a String. It reproduces both target outputs in `BRIEF.md` byte for byte, which the golden tests check (`crates/navaja-ports/tests/golden/`; the second output arrives in M5).
   - The brief's `pd` is a placeholder, so the command prefix is a parameter. The golden tests pass `pd`, and the app names its Kill action instead.
-- A reason is shown whenever a field is unavailable, and arguments that look like secrets are masked.
+  - Detail lines are a two-space indent and a 14-column label: `started from`, `launched by`, `command`, then `systemd unit` and `also held by` when there are any. The chain shows its four nearest processes, a longer one starting with `... > `; the uptime shows its two largest units (`45s`, `2h 14m`, `3d 2h`). Arguments with whitespace are quoted.
+  - The text is English data, like other tools' output values (#66); the ports view translates `Reason`s and its own labels through `t()`.
+- A reason is shown whenever a field is unavailable (`unavailable (needs root)`), so no line has an empty value.
+- Arguments that look like secrets are masked (`***`) in `explain()`, before the view or the text sees them (`explain/mask.rs`):
+  - a secret name, which with `-`, `_` and `.` removed contains `password`, `passwd`, `passphrase`, `secret`, `token`, `apikey`, `accesskey`, `privatekey`, `credential` or `authorization`, or has the word `pass`, `auth` or `key`: `--name=value`, `NAME=value` and `Name: value` mask the value, and a bare `--name` masks the next argument unless it starts with `-`;
+  - `Bearer` masks the next argument, and `Bearer <token>` its token;
+  - `scheme://user:password@host` masks the password;
+  - well-known token shapes are masked whole: JWTs, GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`), GitLab (`glpat-`), Slack (`xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`), Stripe (`sk_live_`, `sk_test_`, `rk_live_`, `rk_test_`), `sk-` keys and AWS access key IDs.
+  - A value glued to a short flag (`mysql -psecret`) isn't masked: it can't be told apart from other short flags.
 
 ### Kill
 
