@@ -324,6 +324,44 @@ pub struct Facts {
     pub findings: Vec<Finding>,
 }
 
+/// One row of the port list (`pd ls`, [`crate::list::list`]): one port,
+/// protocol and holding process, with its IPv4 and IPv6 sockets merged
+/// (ADR 0001).
+///
+/// Every field is a value or the [`Reason`] it couldn't be read. A row whose
+/// sockets the platform couldn't attribute carries that reason in place of a
+/// PID, such as `NeedsRoot` for another user's listener on Linux.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct PortRow {
+    pub proto: Proto,
+    pub port: u16,
+    /// Each local address the holder has a socket on for this port, once,
+    /// IPv4 first (`0.0.0.0` and `::` for a process on both).
+    #[cfg_attr(feature = "ts", ts(type = "Array<string>"))]
+    pub addrs: Vec<IpAddr>,
+    /// The holder's PID, or why it can't be named.
+    pub pid: Field<u32>,
+    /// The sockets' owner uid (Unix). `NotSupported` on Windows.
+    pub uid: Field<u32>,
+    /// The holder's start time, in milliseconds since the Unix epoch, which
+    /// with `pid` makes its [`ProcId`].
+    pub started_ms: Field<i64>,
+    /// Display name, such as `node`.
+    pub name: Field<String>,
+    /// User name, or uid where it can't be resolved.
+    pub user: Field<String>,
+    /// Owner verification across the row's sockets (see
+    /// [`Socket::pid_reused`]): `true` when any socket's PID was reused, and
+    /// then `started_ms`, `name` and `user` are `Exited`, since they would
+    /// describe the later process.
+    pub pid_reused: Field<bool>,
+    /// A TCP port that dev servers use by default
+    /// ([`crate::list::DEV_PORTS`]), highlighted in the list.
+    pub dev: bool,
+}
+
 /// What [`Platform::signal`](crate::Platform::signal) sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

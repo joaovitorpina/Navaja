@@ -385,6 +385,13 @@ rustix provides signals and pidfd on Unix.
 - A socket fd matches a list entry by the kernel's socket handle when both have one, so two `SO_REUSEPORT` sockets on one port keep their own holders, and one held by several processes comes back once per holder.
 - The command line (`KERN_PROCARGS2`) and working directory of another user's process need root (spike S4.1); the kernel's (PID 0) are `Protected`, a zombie's `Exited`.
 
+**Gather and list (#83):**
+- `gather()` reads one port and protocol, IPv4 and IPv6 together: the sockets, the process table, each holder's details with the working directory (`Detail::Why`), and its ancestors' without it (`Detail::Basic`), holders first, each process once. A socket that can't be attributed keeps its reason and adds no process.
+- The parent chain (`gather::chain`) takes an edge only when the child started at or after the parent (Kill rule 1). It ends before a parent that started later (a stale PPID), at a parent the table doesn't list, where either start time is unavailable, and at a loop.
+- `list()` is `pd ls`: one row per port, protocol and holder. A process's IPv4 and IPv6 sockets on one port are one row with each address once, IPv4 first. Sockets with no PID merge when they share the reason and the uid, and the row carries that reason in place of the PID. TCP by default, UDP only when asked. Rows sort by port, TCP before UDP, then PID, unattributed last.
+- A row whose PID was reused (Windows owner verification) keeps the PID, and its name, user and start time are `Exited`, since they would describe the later process.
+- `list::DEV_PORTS` flags TCP rows on the ports dev servers and debuggers use by default: 1313 (Hugo), 1420 (Tauri's Vite template), 3000 and 3001 (Next.js, Nuxt, Rails, Express), 4000 (Phoenix, Jekyll), 4173 (vite preview), 4200 (Angular), 4321 (Astro), 5000 and 5001 (Flask, ASP.NET Core), 5173 (Vite), 5500 (VS Code Live Server), 6006 (Storybook), 8000 (Django, uvicorn, `python -m http.server`), 8080 (webpack-dev-server, Spring Boot, Tomcat), 8081 (Metro), 8787 (wrangler), 8888 (Jupyter) and 9229 (Node.js inspector). Databases and other services that also run outside development are left out.
+
 **From facts to text:**
 - `gather()` collects `Facts`, and `explain()` is pure.
 - `render::why_text()` returns a String. It reproduces both target outputs in `BRIEF.md` byte for byte, which the golden tests check.
