@@ -1,0 +1,207 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+{
+  "port": 47305,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 4127
+    },
+    "uid": {
+      "value": 501
+    },
+    "pidReused": false,
+    "name": {
+      "value": "Python"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796290447727
+    },
+    "uptimeMs": {
+      "value": 721
+    },
+    "cwd": {
+      "value": "/private/tmp/s4-3/py"
+    },
+    "command": {
+      "value": [
+        "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python",
+        "/tmp/s4-3/venv/bin/uvicorn",
+        "app:app",
+        "--reload",
+        "--reload-dir",
+        "/tmp/s4-3/py",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "47305",
+        "--lifespan",
+        "off"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "launchd"
+            }
+          },
+          {
+            "pid": 958,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 969,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 978,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 988,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 1322,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 1323,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 4127,
+            "name": {
+              "value": "Python"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [
+    {
+      "pid": {
+        "value": 4139
+      },
+      "uid": {
+        "value": 501
+      },
+      "pidReused": false,
+      "name": {
+        "value": "Python"
+      },
+      "user": {
+        "value": "user"
+      },
+      "startedMs": {
+        "value": 1796290448001
+      },
+      "uptimeMs": {
+        "value": 447
+      },
+      "cwd": {
+        "value": "/private/tmp/s4-3/py"
+      },
+      "command": {
+        "value": [
+          "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python",
+          "-c",
+          "from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=5, pipe_handle=7)",
+          "--multiprocessing-fork"
+        ]
+      },
+      "launchedBy": {
+        "value": {
+          "links": [
+            {
+              "pid": 1,
+              "name": {
+                "value": "launchd"
+              }
+            },
+            {
+              "pid": 958,
+              "name": {
+                "value": "bash"
+              }
+            },
+            {
+              "pid": 969,
+              "name": {
+                "value": "hosted-compute-agent"
+              }
+            },
+            {
+              "pid": 978,
+              "name": {
+                "value": "Runner.Listener"
+              }
+            },
+            {
+              "pid": 988,
+              "name": {
+                "value": "Runner.Worker"
+              }
+            },
+            {
+              "pid": 1322,
+              "name": {
+                "value": "bash"
+              }
+            },
+            {
+              "pid": 1323,
+              "name": {
+                "value": "bash"
+              }
+            },
+            {
+              "pid": 4127,
+              "name": {
+                "value": "Python"
+              }
+            },
+            {
+              "pid": 4139,
+              "name": {
+                "value": "Python"
+              }
+            }
+          ],
+          "end": {
+            "kind": "no_parent"
+          }
+        }
+      },
+      "unit": null
+    }
+  ],
+  "fix": {
+    "kind": "kill"
+  }
+}

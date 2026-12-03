@@ -7,7 +7,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use procfs::process::Process;
 
 use super::LinuxPlatform;
-use super::cgroup::unit_from_cgroup;
+use super::cgroup::{UnitCgroup, unit_cgroup};
 use super::process::{split_cmdline, started_ms};
 use super::sockets::{Entry, Owners, Table, attribute, parse};
 use crate::model::{
@@ -180,7 +180,56 @@ fn shared_listener_gives_one_socket_per_holder() {
 // --- cgroups -------------------------------------------------------------
 
 fn unit(fixture: &str) -> Option<(String, UnitScope)> {
-    unit_from_cgroup(fixture)
+    unit_cgroup(fixture).map(|u| (u.unit, u.scope))
+}
+
+#[test]
+fn a_units_cgroup_is_its_own_path_in_its_hierarchy() {
+    // A sub-cgroup a service made itself still reads the unit's own cgroup,
+    // which holds it.
+    assert_eq!(
+        unit_cgroup(include_str!(
+            "../../../tests/fixtures/linux/cgroup-delegated.txt"
+        )),
+        Some(UnitCgroup {
+            unit: "docker.service".into(),
+            scope: UnitScope::System,
+            path: "/system.slice/docker.service".into(),
+            unified: true,
+        })
+    );
+    assert_eq!(
+        unit_cgroup(include_str!(
+            "../../../tests/fixtures/linux/cgroup-user-service.txt"
+        ))
+        .map(|u| u.path),
+        Some("/user.slice/user-1000.slice/user@1000.service/app.slice/vite-dev.service".into())
+    );
+    assert_eq!(
+        unit_cgroup(include_str!("../../../tests/fixtures/linux/cgroup-v1.txt"))
+            .map(|u| (u.path, u.unified)),
+        Some(("/system.slice/nginx.service".into(), false))
+    );
+}
+
+#[test]
+fn unit_members_reads_the_cgroup_and_those_below_it() {
+    // A throwaway layout: the unit's cgroup holds this process, and a
+    // sub-cgroup the service made holds nothing, then PID 1.
+    let root = std::env::temp_dir().join(format!("navaja-heads-{}", std::process::id()));
+    let unit_dir = root.join("system.slice/t.service");
+    let sub = unit_dir.join("payload");
+    std::fs::create_dir_all(&sub).expect("dirs");
+    let me = std::process::id();
+    std::fs::write(unit_dir.join("cgroup.procs"), format!("{me}\n")).expect("procs");
+    std::fs::write(sub.join("cgroup.procs"), "").expect("procs");
+    let members = super::unit_members(&unit_dir).expect("members");
+    assert_eq!(members, vec![me]);
+    std::fs::write(sub.join("cgroup.procs"), "1\n").expect("procs");
+    let mut members = super::unit_members(&unit_dir).expect("members");
+    members.sort_unstable();
+    assert_eq!(members, vec![1, me]);
+    std::fs::remove_dir_all(&root).ok();
 }
 
 #[test]
@@ -256,6 +305,12 @@ fn cmdline_splits_on_nul_and_keeps_empty_arguments() {
         split_cmdline(b"node\0server.js\0\0--port\0"),
         vec!["node", "server.js", "", "--port"]
     );
+    // Node's process.title (pm2) fills the old arguments with NULs.
+    assert_eq!(
+        split_cmdline(b"PM2 v7.1.2: God Daemon (/home/dev/.pm2)\0\0\0\0\0\0"),
+        vec!["PM2 v7.1.2: God Daemon (/home/dev/.pm2)"]
+    );
+    assert!(split_cmdline(b"\0\0").is_empty());
     assert_eq!(
         split_cmdline(b"nginx: worker process"),
         vec!["nginx: worker process"]
@@ -532,6 +587,7 @@ fn journald_is_found_in_its_system_unit() {
             pid,
             unit: "systemd-journald.service".into(),
             scope: UnitScope::System,
+            heads: true,
         }]
     );
     assert!(LinuxPlatform.findings(2, Proto::Tcp, &facts).is_empty());

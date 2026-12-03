@@ -1,0 +1,11 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+Port 47305 (TCP) is held by Python (PID 4127), running 0s
+  started from  /private/tmp/s4-3/py
+  launched by   ... > Runner.Worker > bash > bash > Python
+  command       /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python /tmp/s4-3/venv/bin/uvicorn app:app --reload --reload-dir /tmp/s4-3/py --host 127.0.0.1 --port 47305 --lifespan off
+  also held by  Python (PID 4139)
+
+To free it:  pd kill 47305

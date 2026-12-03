@@ -1,7 +1,7 @@
 {
   "port": 53,
   "proto": "tcp",
-  "nowMs": 1796287035124,
+  "nowMs": 1796289837123,
   "sockets": [
     {
       "proto": "tcp",
@@ -9,7 +9,7 @@
       "localAddr": "127.0.0.53",
       "localPort": 53,
       "pid": {
-        "value": 786
+        "value": 774
       },
       "uid": {
         "value": 991
@@ -27,7 +27,7 @@
       "localAddr": "127.0.0.54",
       "localPort": 53,
       "pid": {
-        "value": 786
+        "value": 774
       },
       "uid": {
         "value": 991
@@ -41,23 +41,23 @@
     }
   ],
   "table": {
-    "takenMs": 1796287035123,
+    "takenMs": 1796289837123,
     "rows": [
       {
         "pid": 1,
         "ppid": null,
         "startedMs": {
-          "value": 1796286934080
+          "value": 1796289674080
         },
         "image": {
           "value": "/usr/lib/systemd/systemd"
         }
       },
       {
-        "pid": 786,
+        "pid": 774,
         "ppid": 1,
         "startedMs": {
-          "value": 1796286943450
+          "value": 1796289683090
         },
         "image": {
           "value": "/usr/lib/systemd/systemd-resolved"
@@ -67,9 +67,9 @@
   },
   "processes": [
     {
-      "pid": 786,
+      "pid": 774,
       "startedMs": {
-        "value": 1796286943450
+        "value": 1796289683090
       },
       "name": {
         "value": "systemd-resolved"
@@ -92,7 +92,7 @@
     {
       "pid": 1,
       "startedMs": {
-        "value": 1796286934080
+        "value": 1796289674080
       },
       "name": {
         "value": "systemd"
@@ -114,9 +114,10 @@
   "findings": [
     {
       "kind": "systemd_unit",
-      "pid": 786,
+      "pid": 774,
       "unit": "systemd-resolved.service",
-      "scope": "system"
+      "scope": "system",
+      "heads": true
     }
   ]
 }

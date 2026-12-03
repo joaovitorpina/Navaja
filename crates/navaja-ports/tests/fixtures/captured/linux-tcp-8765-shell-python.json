@@ -1,7 +1,7 @@
 {
   "port": 8765,
   "proto": "tcp",
-  "nowMs": 1796287035096,
+  "nowMs": 1796289835944,
   "sockets": [
     {
       "proto": "tcp",
@@ -9,7 +9,7 @@
       "localAddr": "127.0.0.1",
       "localPort": 8765,
       "pid": {
-        "value": 3805
+        "value": 4529
       },
       "uid": {
         "value": 1001
@@ -23,73 +23,83 @@
     }
   ],
   "table": {
-    "takenMs": 1796287035095,
+    "takenMs": 1796289835942,
     "rows": [
       {
         "pid": 1,
         "ppid": null,
         "startedMs": {
-          "value": 1796286934080
+          "value": 1796289674080
         },
         "image": {
           "unavailable": "needs_root"
         }
       },
       {
-        "pid": 1927,
+        "pid": 1924,
         "ppid": 1,
         "startedMs": {
-          "value": 1796286967450
+          "value": 1796289707320
         },
         "image": {
           "value": "/opt/hca/hosted-compute-agent"
         }
       },
       {
-        "pid": 1990,
-        "ppid": 1927,
+        "pid": 1981,
+        "ppid": 1924,
         "startedMs": {
-          "value": 1796286992100
+          "value": 1796289714140
         },
         "image": {
           "value": "~/actions-runner/cached/2.338.2/bin/Runner.Listener"
         }
       },
       {
-        "pid": 2010,
-        "ppid": 1990,
+        "pid": 2001,
+        "ppid": 1981,
         "startedMs": {
-          "value": 1796286993390
+          "value": 1796289716420
         },
         "image": {
           "value": "~/actions-runner/cached/2.338.2/bin/Runner.Worker"
         }
       },
       {
-        "pid": 3800,
-        "ppid": 2010,
+        "pid": 2364,
+        "ppid": 2001,
         "startedMs": {
-          "value": 1796287030970
+          "value": 1796289775300
         },
         "image": {
           "value": "/usr/bin/bash"
         }
       },
       {
-        "pid": 3801,
-        "ppid": 3800,
+        "pid": 2365,
+        "ppid": 2364,
         "startedMs": {
-          "value": 1796287030970
+          "value": 1796289775300
         },
         "image": {
           "value": "/usr/bin/bash"
         }
       },
       {
-        "pid": 3805,
-        "ppid": 3801,
+        "pid": 4526,
+        "ppid": 2365,
         "startedMs": {
-          "value": 1796287030980
+          "value": 1796289835220
+        },
+        "image": {
+          "value": "/usr/bin/bash"
+        }
+      },
+      {
+        "pid": 4529,
+        "ppid": 4526,
+        "startedMs": {
+          "value": 1796289835220
         },
         "image": {
           "value": "/usr/bin/python3.12"
@@ -99,9 +109,9 @@
   },
   "processes": [
     {
-      "pid": 3805,
+      "pid": 4529,
       "startedMs": {
-        "value": 1796287030980
+        "value": 1796289835220
       },
       "name": {
         "value": "python3.12"
@@ -129,9 +139,9 @@
       }
     },
     {
-      "pid": 3801,
+      "pid": 4526,
       "startedMs": {
-        "value": 1796287030970
+        "value": 1796289835220
       },
       "name": {
         "value": "bash"
@@ -152,9 +162,31 @@
       "cwd": null
     },
     {
-      "pid": 3800,
+      "pid": 2365,
       "startedMs": {
-        "value": 1796287030970
+        "value": 1796289775300
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/usr/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "bash",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2364,
+      "startedMs": {
+        "value": 1796289775300
       },
       "name": {
         "value": "bash"
@@ -179,9 +211,9 @@
       "cwd": null
     },
     {
-      "pid": 2010,
+      "pid": 2001,
       "startedMs": {
-        "value": 1796286993390
+        "value": 1796289716420
       },
       "name": {
         "value": "Runner.Worker"
@@ -203,9 +235,9 @@
       "cwd": null
     },
     {
-      "pid": 1990,
+      "pid": 1981,
       "startedMs": {
-        "value": 1796286992100
+        "value": 1796289714140
       },
       "name": {
         "value": "Runner.Listener"
@@ -225,9 +257,9 @@
       "cwd": null
     },
     {
-      "pid": 1927,
+      "pid": 1924,
       "startedMs": {
-        "value": 1796286967450
+        "value": 1796289707320
       },
       "name": {
         "value": "hosted-compute-agent"
@@ -248,7 +280,7 @@
     {
       "pid": 1,
       "startedMs": {
-        "value": 1796286934080
+        "value": 1796289674080
       },
       "name": {
         "value": "systemd"
@@ -270,9 +302,52 @@
   "findings": [
     {
       "kind": "systemd_unit",
-      "pid": 3805,
+      "pid": 4529,
       "unit": "hosted-compute-agent.service",
-      "scope": "system"
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 4526,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2365,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2364,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2001,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 1981,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 1924,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": true
     }
   ]
 }

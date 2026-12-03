@@ -63,9 +63,11 @@ pub(super) fn row(pid: u32) -> Option<ProcessRow> {
 
 /// The arguments in a `KERN_PROCARGS2` buffer: a native-endian `argc`, the
 /// exec path, NUL padding, then `argc` NUL-terminated arguments (the
-/// environment follows and is not read). Empty arguments after the first
-/// are kept, and bytes that aren't UTF-8 are replaced. `None` when the
-/// buffer is too short to hold `argc`.
+/// environment follows and is not read). Empty arguments between others
+/// are kept, trailing ones dropped, as on Linux: Node's `process.title`,
+/// which pm2 sets, writes its title over the arguments and leaves the rest
+/// as NULs (spike S4.3a). Bytes that aren't UTF-8 are replaced. `None` when
+/// the buffer is too short to hold `argc`.
 pub(super) fn split_procargs(raw: &[u8]) -> Option<Vec<String>> {
     let argc = usize::try_from(i32::from_ne_bytes(raw.get(..4)?.try_into().ok()?)).ok()?;
     let rest = &raw[4..];
@@ -82,6 +84,9 @@ pub(super) fn split_procargs(raw: &[u8]) -> Option<Vec<String>> {
             .map_or(rest.len(), |n| at + n);
         args.push(String::from_utf8_lossy(&rest[at..end]).into_owned());
         at = end + 1;
+    }
+    while args.last().is_some_and(String::is_empty) {
+        args.pop();
     }
     Some(args)
 }

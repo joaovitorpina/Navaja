@@ -858,3 +858,83 @@ jobs:
           path: ${{ runner.temp }}/s4-2
           retention-days: 14
           if-no-files-found: error
+
+  # S4.3a: for a server under a supervisor that restarts it (nodemon,
+  # `node --watch`, dotnet watch, watchexec, uvicorn --reload, pm2 in fork
+  # and cluster mode, and on Linux a systemd system and user unit), does
+  # `explain` choose the topmost socket holder (R, which the kill takes) and
+  # name the supervisor above it? scripts/spikes/s4-3.sh (Linux, macOS) and
+  # s4-3.ps1 (Windows) start each one at its pinned version, take the
+  # server's PID from the server itself and the supervisor's from the tree,
+  # capture the port with `cargo xtask capture-ports --keep-args`, and run
+  # the check, crates/navaja-ports/tests/s4_3_check.rs, on every capture.
+  # On Linux it also captures again #85's two shell-started controls. The
+  # table goes to the run summary; the fixtures are printed as base64 lines
+  # (FIXTURE <path> <base64>) so they can be committed from the log, and go
+  # to an artifact with the why texts. A row that fails is a result, not a
+  # failed job.
+  # Lifetime: deleted once S4.3 is recorded in docs/spikes.md and S4.3b
+  # decides how the restart is handled (issue #89), together with
+  # scripts/spikes/s4-3* and crates/navaja-ports/tests/s4_3_check.rs.
+  s4-3:
+    name: S4.3a supervisors (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      # As s2-2: restores ci.yml's cache and never saves.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: ${{ matrix.os }}${{ runner.os == 'macOS' && '-macos14' || '' }}
+          save-if: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Start each supervisor and check explain (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/spikes/s4-3.sh
+
+      - name: Start each supervisor and check explain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/spikes/s4-3.ps1
+
+      - name: Summary and fixtures
+        if: always()
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/s4-3"
+          mkdir -p "$out/fixtures"
+          {
+            echo "### S4.3a supervisors, ${{ matrix.os }}"
+            echo
+            if [ -f "$out/os.txt" ]; then sed 's/^/    /' "$out/os.txt"; echo; fi
+            cat "$out"/s4-3-*.md 2>/dev/null || echo "The check wrote no table."
+          } >> "$GITHUB_STEP_SUMMARY"
+          git status --porcelain --untracked-files=all -- crates/navaja-ports/tests/fixtures/captured |
+            sed 's/^...//' | while IFS= read -r f; do
+              cp "$f" "$out/fixtures/"
+              printf 'FIXTURE %s %s\n' "$f" "$(base64 < "$f" | tr -d '\n\r')"
+            done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-3-${{ matrix.os }}
+          path: ${{ runner.temp }}/s4-3
+          retention-days: 14
+          if-no-files-found: error

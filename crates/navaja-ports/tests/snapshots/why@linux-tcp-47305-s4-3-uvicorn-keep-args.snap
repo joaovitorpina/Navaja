@@ -1,0 +1,12 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+Port 47305 (TCP) is held by python3.12 (PID 4201), running 0s
+  started from  /tmp/s4-3/py
+  launched by   ... > Runner.Worker > bash > bash > python3.12
+  command       /tmp/s4-3/venv/bin/python3 /tmp/s4-3/venv/bin/uvicorn app:app --reload --reload-dir /tmp/s4-3/py --host 127.0.0.1 --port 47305 --lifespan off
+  systemd unit  hosted-compute-agent.service
+  also held by  python3.12 (PID 4212)
+
+To free it:  pd kill 47305

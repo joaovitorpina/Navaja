@@ -398,6 +398,14 @@ fn procargs_split_after_the_exec_path_and_padding() {
     bad.extend_from_slice(b"/bin/x\0\0x\xff\0");
     assert_eq!(split_procargs(&bad), Some(vec!["x\u{fffd}".into()]));
     assert_eq!(split_procargs(&[1, 0]), None);
+    // pm2's process.title over `node server.js`: the title, then NULs.
+    let mut titled = 2i32.to_ne_bytes().to_vec();
+    titled.extend_from_slice(b"/usr/local/bin/node\0\0node /srv/server.js\0\0\0PATH=/bin\0");
+    assert_eq!(
+        split_procargs(&titled),
+        Some(vec!["node /srv/server.js".into()]),
+        "trailing empty arguments are dropped"
+    );
 }
 
 #[test]

@@ -1,0 +1,72 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47306-s4-3-pm2-keep-args.json
+---
+{
+  "port": 47306,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 4278
+    },
+    "uid": {
+      "value": 1001
+    },
+    "pidReused": false,
+    "name": {
+      "value": "node"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796289832530
+    },
+    "uptimeMs": {
+      "value": 711
+    },
+    "cwd": {
+      "value": "~/work/Navaja/Navaja"
+    },
+    "command": {
+      "value": [
+        "node /tmp/s4-3/srv/server.js"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 4266,
+            "name": {
+              "value": "node"
+            }
+          },
+          {
+            "pid": 4278,
+            "name": {
+              "value": "node"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

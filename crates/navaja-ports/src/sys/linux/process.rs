@@ -91,11 +91,16 @@ pub(super) fn row(process: &Process, stat: &Stat, pid: u32) -> ProcessRow {
 }
 
 /// The arguments in a `cmdline` file: NUL-separated, with a NUL after the
-/// last. Empty arguments are kept, and bytes that aren't UTF-8 are replaced,
-/// so one odd argument doesn't lose the rest. A process that rewrote its
-/// command line with spaces (`setproctitle`) comes back as one argument.
+/// last. Empty arguments are kept, except a run of them at the end, and bytes
+/// that aren't UTF-8 are replaced, so one odd argument doesn't lose the rest.
+/// A process that rewrote its command line with spaces (`setproctitle`)
+/// comes back as one argument. Node's `process.title` (pm2's daemon and its
+/// apps) also fills the old arguments with NULs, which would read as dozens
+/// of empty arguments (spike S4.3a), so trailing empty arguments are
+/// dropped; a real one at the end can't be told from that padding.
 pub(super) fn split_cmdline(raw: &[u8]) -> Vec<String> {
-    let raw = raw.strip_suffix(b"\0").unwrap_or(raw);
+    let end = raw.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+    let raw = &raw[..end];
     if raw.is_empty() {
         return Vec::new();
     }

@@ -7,7 +7,7 @@ description: tests/fixtures/captured/linux-tcp-53-systemd-resolved-as-root.json
   "proto": "tcp",
   "holder": {
     "pid": {
-      "value": 786
+      "value": 774
     },
     "uid": {
       "value": 991
@@ -20,10 +20,10 @@ description: tests/fixtures/captured/linux-tcp-53-systemd-resolved-as-root.json
       "value": "systemd-resolve"
     },
     "startedMs": {
-      "value": 1796286943450
+      "value": 1796289683090
     },
     "uptimeMs": {
-      "value": 91674
+      "value": 154033
     },
     "cwd": {
       "value": "/"
@@ -43,7 +43,7 @@ description: tests/fixtures/captured/linux-tcp-53-systemd-resolved-as-root.json
             }
           },
           {
-            "pid": 786,
+            "pid": 774,
             "name": {
               "value": "systemd-resolved"
             }

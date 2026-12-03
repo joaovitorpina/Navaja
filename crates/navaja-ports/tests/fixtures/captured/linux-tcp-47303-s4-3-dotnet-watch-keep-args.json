@@ -1,0 +1,438 @@
+{
+  "port": 47303,
+  "proto": "tcp",
+  "nowMs": 1796289828021,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 47303,
+      "pid": {
+        "value": 4070
+      },
+      "uid": {
+        "value": 1001
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796289828019,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796289674080
+        },
+        "image": {
+          "unavailable": "needs_root"
+        }
+      },
+      {
+        "pid": 1924,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796289707320
+        },
+        "image": {
+          "value": "/opt/hca/hosted-compute-agent"
+        }
+      },
+      {
+        "pid": 1981,
+        "ppid": 1924,
+        "startedMs": {
+          "value": 1796289714140
+        },
+        "image": {
+          "value": "~/actions-runner/cached/2.338.2/bin/Runner.Listener"
+        }
+      },
+      {
+        "pid": 2001,
+        "ppid": 1981,
+        "startedMs": {
+          "value": 1796289716420
+        },
+        "image": {
+          "value": "~/actions-runner/cached/2.338.2/bin/Runner.Worker"
+        }
+      },
+      {
+        "pid": 2364,
+        "ppid": 2001,
+        "startedMs": {
+          "value": 1796289775300
+        },
+        "image": {
+          "value": "/usr/bin/bash"
+        }
+      },
+      {
+        "pid": 2365,
+        "ppid": 2364,
+        "startedMs": {
+          "value": 1796289775300
+        },
+        "image": {
+          "value": "/usr/bin/bash"
+        }
+      },
+      {
+        "pid": 3954,
+        "ppid": 2365,
+        "startedMs": {
+          "value": 1796289824640
+        },
+        "image": {
+          "value": "/usr/share/dotnet/dotnet"
+        }
+      },
+      {
+        "pid": 3970,
+        "ppid": 3954,
+        "startedMs": {
+          "value": 1796289824710
+        },
+        "image": {
+          "value": "/usr/share/dotnet/dotnet"
+        }
+      },
+      {
+        "pid": 4042,
+        "ppid": 3970,
+        "startedMs": {
+          "value": 1796289827170
+        },
+        "image": {
+          "value": "/usr/share/dotnet/dotnet"
+        }
+      },
+      {
+        "pid": 4070,
+        "ppid": 4042,
+        "startedMs": {
+          "value": 1796289827650
+        },
+        "image": {
+          "value": "/tmp/s4-3/dotnet/bin/Debug/net11.0/s43app"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 4070,
+      "startedMs": {
+        "value": 1796289827650
+      },
+      "name": {
+        "value": "s43app"
+      },
+      "exe": {
+        "value": "/tmp/s4-3/dotnet/bin/Debug/net11.0/s43app"
+      },
+      "cmdline": {
+        "value": [
+          "/tmp/s4-3/dotnet/bin/Debug/net11.0/s43app"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": {
+        "value": "/tmp/s4-3/dotnet"
+      }
+    },
+    {
+      "pid": 4042,
+      "startedMs": {
+        "value": 1796289827170
+      },
+      "name": {
+        "value": "dotnet"
+      },
+      "exe": {
+        "value": "/usr/share/dotnet/dotnet"
+      },
+      "cmdline": {
+        "value": [
+          "/usr/share/dotnet/dotnet",
+          "run",
+          "--no-build",
+          "-e",
+          "DOTNET_WATCH=1",
+          "-e",
+          "DOTNET_WATCH_ITERATION=1",
+          "-e",
+          "DOTNET_MODIFIABLE_ASSEMBLIES=debug",
+          "-e",
+          "DOTNET_STARTUP_HOOKS=/usr/share/dotnet/sdk/11.0.100/DotnetTools/dotnet-watch/11.0.100/tools/net11.0/any/hotreload/net10.0/Microsoft.Extensions.DotNetDeltaApplier.dll",
+          "-e",
+          "DOTNET_WATCH_HOTRELOAD_NAMEDPIPE_NAME=c188e74cb32840ed82b0d6565f7ff3ca"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 3970,
+      "startedMs": {
+        "value": 1796289824710
+      },
+      "name": {
+        "value": "dotnet"
+      },
+      "exe": {
+        "value": "/usr/share/dotnet/dotnet"
+      },
+      "cmdline": {
+        "value": [
+          "/usr/share/dotnet/dotnet",
+          "/usr/share/dotnet/sdk/11.0.100/DotnetTools/dotnet-watch/11.0.100/tools/net11.0/any/dotnet-watch.dll",
+          "run",
+          "--non-interactive"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 3954,
+      "startedMs": {
+        "value": 1796289824640
+      },
+      "name": {
+        "value": "dotnet"
+      },
+      "exe": {
+        "value": "/usr/share/dotnet/dotnet"
+      },
+      "cmdline": {
+        "value": [
+          "dotnet",
+          "watch",
+          "run",
+          "--non-interactive"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2365,
+      "startedMs": {
+        "value": 1796289775300
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/usr/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "bash",
+          "scripts/spikes/s4-3.sh"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2364,
+      "startedMs": {
+        "value": 1796289775300
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/usr/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "/usr/bin/bash",
+          "--noprofile",
+          "--norc",
+          "-e",
+          "-o",
+          "pipefail",
+          "~/work/_temp/a509154d-b863-42d9-b7cb-ef8e135b8b7b.sh"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2001,
+      "startedMs": {
+        "value": 1796289716420
+      },
+      "name": {
+        "value": "Runner.Worker"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/2.338.2/bin/Runner.Worker"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/2.338.2/bin/Runner.Worker",
+          "spawnclient",
+          "142",
+          "145"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1981,
+      "startedMs": {
+        "value": 1796289714140
+      },
+      "name": {
+        "value": "Runner.Listener"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/2.338.2/bin/Runner.Listener"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/2.338.2/bin/Runner.Listener",
+          "run"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1924,
+      "startedMs": {
+        "value": 1796289707320
+      },
+      "name": {
+        "value": "hosted-compute-agent"
+      },
+      "exe": {
+        "value": "/opt/hca/hosted-compute-agent"
+      },
+      "cmdline": {
+        "value": [
+          "/opt/hca/hosted-compute-agent"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796289674080
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "unavailable": "needs_root"
+      },
+      "cmdline": {
+        "value": [
+          "/sbin/init"
+        ]
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": [
+    {
+      "kind": "systemd_unit",
+      "pid": 4070,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 4042,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 3970,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 3954,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2365,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2364,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 2001,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 1981,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": false
+    },
+    {
+      "kind": "systemd_unit",
+      "pid": 1924,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system",
+      "heads": true
+    }
+  ]
+}

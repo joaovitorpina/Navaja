@@ -1,0 +1,123 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+{
+  "port": 47305,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 9532
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "python.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796289884716
+    },
+    "uptimeMs": {
+      "value": 1448
+    },
+    "cwd": {
+      "value": "C:\\s4-3\\py"
+    },
+    "command": {
+      "value": [
+        "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe",
+        "C:\\s4-3\\venv\\Scripts\\uvicorn.exe",
+        "app:app",
+        "--reload",
+        "--reload-dir",
+        "C:\\s4-3\\py",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "47305",
+        "--lifespan",
+        "off"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 2516,
+            "name": {
+              "value": "svchost.exe"
+            }
+          },
+          {
+            "pid": 7416,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 3920,
+            "name": {
+              "value": "Runner.Listener.exe"
+            }
+          },
+          {
+            "pid": 888,
+            "name": {
+              "value": "Runner.Worker.exe"
+            }
+          },
+          {
+            "pid": 9600,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 6160,
+            "name": {
+              "value": "uvicorn.exe"
+            }
+          },
+          {
+            "pid": 4340,
+            "name": {
+              "value": "python.exe"
+            }
+          },
+          {
+            "pid": 9532,
+            "name": {
+              "value": "python.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

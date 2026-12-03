@@ -374,7 +374,8 @@ rustix provides signals and pidfd on Unix.
 - A listener that several processes hold, such as a forking server's workers, comes back once per holder.
 - A socket with no holder Navaja can see keeps its uid from `/proc/net`. Its PID is `NeedsRoot` when some `/proc/<pid>/fd` was refused (spike S4.1), and `Protected` when every one was read and the socket is still listed, which means the kernel holds it.
 - UDP means bound sockets that aren't connected; a connected one is a client's, on a port the kernel picked.
-- The systemd unit comes from the cgroup path, as a system unit or a user unit (`systemctl --user`). A process in a `.scope`, such as a terminal tab or a login session, has no unit.
+- The systemd unit comes from the cgroup path, as a system unit or a user unit (`systemctl --user`), for each holder and each of its ancestors. Each says whether the process heads its unit: no other process in the unit's cgroups (`cgroup.procs`, the unit's and those below it) started before it, `false` when they can't be read ([ADR 0007](adr/0007-unit-fix-when-holder-heads-it.md)). A process in a `.scope`, such as a terminal tab or a login session, has no unit.
+- The command line drops trailing empty arguments: Node's `process.title`, which pm2 sets, pads `/proc/<pid>/cmdline` with NULs (spike S4.3a).
 - Start times use the boot time read once per run, so a `ProcId` stays the same between snapshots even when the wall clock is adjusted.
 
 **macOS details (#81, #82):**
@@ -395,7 +396,7 @@ rustix provides signals and pidfd on Unix.
 **From facts to text:**
 - `gather()` collects `Facts`, and `explain()` is pure: it takes `&Facts` alone, calls no `Platform` method and reads no clock, since uptimes are measured to `Facts::now_ms`.
 - `explain()` returns an `Explanation` (#84): the holder, which is the first socket holder that no other holder launched (the topmost holder, R for the kill), the port's other holders, and the suggested `Fix`. A holder has its PID, uid, name (the image's file name when the platform gave none), user, start time, uptime, working directory, masked command line, parent chain oldest first with why it ended (`ChainEnd`), and its systemd unit, its own or its nearest ancestor's. Sockets with no PID merge by reason and uid, as in the list. A reused PID's holder keeps its PID, and every other field is `Exited`.
-- The fix is `Kill`, `StopUnit` when a systemd unit runs the holder (`systemctl [--user] stop <unit>`), `KillElevated` for a socket that can't be attributed without root or elevation, `Unavailable` with a reason for the kernel's sockets, PIDs 0, 1 and 4, and a reused PID (#87 decides what may be killed), or `Nothing` when nothing holds the port.
+- The fix is `Kill`, `StopUnit` when the holder heads a systemd unit, which means no older process runs in the unit and the holder's parent doesn't either (`systemctl [--user] stop <unit>`, [ADR 0007](adr/0007-unit-fix-when-holder-heads-it.md)), `KillElevated` for a socket that can't be attributed without root or elevation, `Unavailable` with a reason for the kernel's sockets, PIDs 0, 1 and 4, and a reused PID (#87 decides what may be killed), or `Nothing` when nothing holds the port.
 - `render::why_text()` returns a String. It reproduces both target outputs in `BRIEF.md` byte for byte, which the golden tests check (`crates/navaja-ports/tests/golden/`; the second output arrives in M5).
   - The brief's `pd` is a placeholder, so the command prefix is a parameter. The golden tests pass `pd`, and the app names its Kill action instead.
   - Detail lines are a two-space indent and a 14-column label: `started from`, `launched by`, `command`, then `systemd unit` and `also held by` when there are any. The chain shows its four nearest processes, a longer one starting with `... > `; the uptime shows its two largest units (`45s`, `2h 14m`, `3d 2h`). Arguments with whitespace are quoted.
@@ -422,6 +423,8 @@ rustix provides signals and pidfd on Unix.
 - **Ancestors are never killed by default.**
   - User-space respawners (nodemon, `node --watch`, dotnet watch, watchexec, pm2) get a separately confirmed "Stop <supervisor>".
   - systemd units and Windows services get a copyable command instead.
+  - Spike S4.3a ([spikes.md](spikes.md#s43-supervisors)): the Node-based respawners (nodemon, `node --watch`, pm2) show in the chain as `node`, so #87 recognises them by their command line, not their name. Where the respawner holds the socket itself (uvicorn's reloader, pm2 in cluster mode), it is R, and #87 decides whether such an R is killed or stopped.
+  - A holder deeper in a systemd unit (a service that runs `npm start`, a CI runner's agent, a daemon such a process left behind) gets `Kill`, with its unit still named; S4.3b decides how its restart is handled.
 - **Denylist**, matched by verified identity and image path:
 
   | Target | Navaja's response |

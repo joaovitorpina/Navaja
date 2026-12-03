@@ -1,0 +1,128 @@
+{
+  "port": 47306,
+  "proto": "tcp",
+  "nowMs": 1796290450764,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 47306,
+      "pid": {
+        "value": 4341
+      },
+      "uid": {
+        "value": 501
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796290450762,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796290258067
+        },
+        "image": {
+          "value": "/sbin/launchd"
+        }
+      },
+      {
+        "pid": 4339,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796290449892
+        },
+        "image": {
+          "value": "~/hostedtoolcache/node/24.22.3/arm64/bin/node"
+        }
+      },
+      {
+        "pid": 4341,
+        "ppid": 4339,
+        "startedMs": {
+          "value": 1796290450052
+        },
+        "image": {
+          "value": "~/hostedtoolcache/node/24.22.3/arm64/bin/node"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 4341,
+      "startedMs": {
+        "value": 1796290450052
+      },
+      "name": {
+        "value": "node"
+      },
+      "exe": {
+        "value": "~/hostedtoolcache/node/24.22.3/arm64/bin/node"
+      },
+      "cmdline": {
+        "value": [
+          "node /tmp/s4-3/srv/server.js",
+          ""
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": {
+        "value": "~/work/Navaja/Navaja"
+      }
+    },
+    {
+      "pid": 4339,
+      "startedMs": {
+        "value": 1796290449892
+      },
+      "name": {
+        "value": "node"
+      },
+      "exe": {
+        "value": "~/hostedtoolcache/node/24.22.3/arm64/bin/node"
+      },
+      "cmdline": {
+        "value": [
+          "PM2 v7.1.2: God Daemon (/tmp/s4-3/pm2)",
+          ""
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796290258067
+      },
+      "name": {
+        "value": "launchd"
+      },
+      "exe": {
+        "value": "/sbin/launchd"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}
