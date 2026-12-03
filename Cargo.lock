@@ -2670,6 +2670,7 @@ dependencies = [
  "libproc",
  "navaja-core",
  "procfs",
+ "rustix",
  "serde",
  "serde_json",
  "ts-rs",

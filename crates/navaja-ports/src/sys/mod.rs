@@ -1,7 +1,8 @@
 //! One [`Platform`](crate::Platform) per OS, chosen by `cfg(target_os)`.
 //!
-//! Linux (#77), Windows (#78, #79) and macOS (#81) read the OS; `signal` is
-//! still a stub on each until #88. `unsafe` is allowed only in an OS's `ffi`
+//! Linux (#77), Windows (#78, #79) and macOS (#81) read the OS; each
+//! signals a process after re-checking its start time (#88). `unsafe` is
+//! allowed only in an OS's `ffi`
 //! module (docs/architecture.md §2).
 
 #[cfg(target_os = "linux")]

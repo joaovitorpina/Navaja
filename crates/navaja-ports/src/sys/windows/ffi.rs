@@ -44,8 +44,8 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetExitCodeProcess, GetProcessInformation, GetProcessTimes, OpenProcess,
     OpenProcessToken, PROCESS_ACCESS_RIGHTS, PROCESS_PROTECTION_LEVEL_INFORMATION,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ, ProcessProtectionLevelInfo,
-    QueryFullProcessImageNameW,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, PROCESS_VM_READ,
+    ProcessProtectionLevelInfo, QueryFullProcessImageNameW, TerminateProcess,
 };
 
 use super::peb::{Memory, Peb};
@@ -333,6 +333,25 @@ impl Process {
         #[cfg(test)]
         PEB_OPENS.with(|n| n.set(n.get() + 1));
         Self::open_with(pid, PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ)
+    }
+
+    /// Opens `pid` to end it: `PROCESS_QUERY_LIMITED_INFORMATION |
+    /// PROCESS_TERMINATE`, so the start time is checked on the handle that
+    /// [`Self::terminate`] then uses (#88).
+    pub(super) fn open_to_terminate(pid: u32) -> Result<Self, u32> {
+        Self::open_with(pid, PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE)
+    }
+
+    /// `TerminateProcess` with `code` as the exit code. Needs a handle from
+    /// [`Self::open_to_terminate`].
+    pub(super) fn terminate(&self, code: u32) -> Result<(), u32> {
+        // SAFETY: TerminateProcess has no pointer arguments; the handle is
+        // open.
+        if unsafe { TerminateProcess(self.0.0, code) } == 0 {
+            Err(last_error())
+        } else {
+            Ok(())
+        }
     }
 
     fn open_with(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<Self, u32> {

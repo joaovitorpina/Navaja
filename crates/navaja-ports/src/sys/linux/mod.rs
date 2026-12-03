@@ -4,11 +4,15 @@
 //! Every failure maps to the one [`Reason`] spike S4.1 recorded for it
 //! (docs/spikes.md, S4.1): a refused read is `NeedsRoot`, a process that's
 //! gone is `Exited`, a kernel thread is `Protected`, and anything else is
-//! `QueryFailed`. `signal` is still a stub until #88.
+//! `QueryFailed`.
+//!
+//! `signal` pins the process with a pidfd before it checks the start time,
+//! so the signal can't reach a later process given the same PID (#88).
 
 mod cgroup;
 mod ffi;
 mod process;
+mod signal;
 mod sockets;
 
 #[cfg(test)]
@@ -161,10 +165,12 @@ impl Platform for LinuxPlatform {
             .collect()
     }
 
-    fn signal(&self, _target: ProcId, _sig: Signal) -> Result<Signalled, KillError> {
-        Err(KillError::Unavailable {
-            reason: Reason::NotSupported,
-        })
+    fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError> {
+        signal::send(target, sig)
+    }
+
+    fn running(&self, target: ProcId) -> bool {
+        signal::running(target)
     }
 }
 

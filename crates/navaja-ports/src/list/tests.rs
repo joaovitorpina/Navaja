@@ -324,6 +324,9 @@ impl Platform for Counting {
     fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError> {
         self.inner.signal(target, sig)
     }
+    fn running(&self, target: ProcId) -> bool {
+        self.inner.running(target)
+    }
 }
 
 #[test]

@@ -251,6 +251,9 @@ impl Platform for Loose {
     fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError> {
         self.0.signal(target, sig)
     }
+    fn running(&self, target: ProcId) -> bool {
+        self.0.running(target)
+    }
 }
 
 #[test]

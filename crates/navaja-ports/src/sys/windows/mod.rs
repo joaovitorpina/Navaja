@@ -9,12 +9,17 @@
 //! `NeedsElevation` otherwise (unelevated, a PPL can't be told from SYSTEM);
 //! a PID that's gone (`ERROR_INVALID_PARAMETER`) is `Exited`; anything else
 //! is `QueryFailed`. A process with no command line or working directory
-//! gives a reason, never an empty string. `signal` comes in #88.
+//! gives a reason, never an empty string.
+//!
+//! `signal` opens the process, checks its start time on that handle, and
+//! ends it through the same handle with `TerminateProcess` (#88): a handle
+//! keeps naming its process, so a PID reused meanwhile can't be reached.
 
 mod args;
 mod ffi;
 mod peb;
 mod process;
+mod signal;
 mod sockets;
 
 #[cfg(test)]
@@ -100,9 +105,11 @@ impl Platform for WindowsPlatform {
         Vec::new()
     }
 
-    fn signal(&self, _target: ProcId, _sig: Signal) -> Result<Signalled, KillError> {
-        Err(KillError::Unavailable {
-            reason: Reason::NotSupported,
-        })
+    fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError> {
+        signal::send(target, sig)
+    }
+
+    fn running(&self, target: ProcId) -> bool {
+        signal::running(target)
     }
 }
