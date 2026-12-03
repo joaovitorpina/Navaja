@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47302-s4-3-node-watch-keep-args.json
+---
+{
+  "port": 47302,
+  "proto": "tcp",
+  "takenMs": 1796290439452,
+  "root": {
+    "pid": 3881,
+    "startedMs": 1796290438776
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 3881,
+        "startedMs": 1796290438776
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 3870,
+      "name": {
+        "value": "node"
+      },
+      "kind": "node_watch",
+      "holds": false
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

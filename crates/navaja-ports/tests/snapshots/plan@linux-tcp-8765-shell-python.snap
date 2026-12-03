@@ -1,0 +1,34 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8765-shell-python.json
+---
+{
+  "port": 8765,
+  "proto": "tcp",
+  "takenMs": 1796289835942,
+  "root": {
+    "pid": 4529,
+    "startedMs": 1796289835220
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4529,
+        "startedMs": 1796289835220
+      },
+      "parent": null,
+      "name": {
+        "value": "python3.12"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": {
+    "name": "hosted-compute-agent.service",
+    "scope": "system"
+  },
+  "outside": []
+}

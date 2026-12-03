@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47307-s4-3-pm2-cluster-keep-args.json
+---
+{
+  "port": 47307,
+  "proto": "tcp",
+  "takenMs": 1796290451339,
+  "root": {
+    "pid": 4339,
+    "startedMs": 1796290449892
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4339,
+        "startedMs": 1796290449892
+      },
+      "parent": null,
+      "name": {
+        "value": "node"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 4339,
+      "name": {
+        "value": "node"
+      },
+      "kind": "pm2",
+      "holds": true
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

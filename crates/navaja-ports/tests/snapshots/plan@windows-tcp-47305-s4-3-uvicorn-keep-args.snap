@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+{
+  "port": 47305,
+  "proto": "tcp",
+  "takenMs": 1796289886162,
+  "root": {
+    "pid": 9532,
+    "startedMs": 1796289884716
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 9532,
+        "startedMs": 1796289884716
+      },
+      "parent": null,
+      "name": {
+        "value": "python.exe"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 9532,
+      "name": {
+        "value": "python.exe"
+      },
+      "kind": "uvicorn",
+      "holds": true
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

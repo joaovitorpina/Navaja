@@ -1,0 +1,34 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "takenMs": 1796289836019,
+  "root": {
+    "pid": 4527,
+    "startedMs": 1796289835220
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4527,
+        "startedMs": 1796289835220
+      },
+      "parent": null,
+      "name": {
+        "value": "python3.12"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": {
+    "name": "hosted-compute-agent.service",
+    "scope": "system"
+  },
+  "outside": []
+}

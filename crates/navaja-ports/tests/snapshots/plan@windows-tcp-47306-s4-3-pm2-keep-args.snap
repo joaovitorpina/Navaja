@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47306-s4-3-pm2-keep-args.json
+---
+{
+  "port": 47306,
+  "proto": "tcp",
+  "takenMs": 1796289889071,
+  "root": {
+    "pid": 6320,
+    "startedMs": 1796289886671
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 6320,
+        "startedMs": 1796289886671
+      },
+      "parent": null,
+      "name": {
+        "value": "node.exe"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 8980,
+      "name": {
+        "value": "node.exe"
+      },
+      "kind": "pm2",
+      "holds": false
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

@@ -423,18 +423,30 @@ rustix provides signals and pidfd on Unix.
 - **Ancestors are never killed by default.**
   - User-space respawners (nodemon, `node --watch`, dotnet watch, watchexec, pm2) get a separately confirmed "Stop <supervisor>".
   - systemd units and Windows services get a copyable command instead.
-  - Spike S4.3a ([spikes.md](spikes.md#s43-supervisors)): the Node-based respawners (nodemon, `node --watch`, pm2) show in the chain as `node`, so #87 recognises them by their command line, not their name. Where the respawner holds the socket itself (uvicorn's reloader, pm2 in cluster mode), it is R, and #87 decides whether such an R is killed or stopped.
+  - Spike S4.3a ([spikes.md](spikes.md#s43-supervisors)): the Node-based respawners (nodemon, `node --watch`, pm2) show in the chain as `node`, so the plan recognises them by their command line, not their name. Where the respawner holds the socket itself (uvicorn's reloader, pm2 in cluster mode), it is R and the plan kills it with its tree (#87): stopping it is what "Stop <supervisor>" would do anyway, and its workers are its descendants.
   - A holder deeper in a systemd unit (a service that runs `npm start`, a CI runner's agent, a daemon such a process left behind) gets `Kill`, with its unit still named; S4.3b decides how its restart is handled.
-- **Denylist**, matched by verified identity and image path:
+- **Denylist**, matched by verified identity and image path. The plan refuses each with its own `Refusal`, and the view (#91, M5) turns the redirects into their actions:
 
-  | Target | Navaja's response |
-  |---|---|
-  | PIDs 0, 1 and 4 | Refused |
-  | Navaja itself, its ancestors and its webview children | Refused |
-  | Critical system processes: csrss, wininit, winlogon, lsass, services, launchd, WindowServer, the compositor | Refused |
-  | svchost | Redirected to Stop-Service |
-  | Docker processes | Redirected to "Stop container" |
-  | WSL processes | Explained |
+  | Target | Navaja's response | `Refusal` |
+  |---|---|---|
+  | PIDs 0, 1 and 4 | Refused | `system_pid` |
+  | Navaja itself, its ancestors and its descendants (the webview children on Linux and Windows) | Refused | `navaja`, `navaja_ancestor` |
+  | WebKit's XPC services on macOS (`com.apple.WebKit.*`), which launchd starts for Navaja's webview and other apps' | Refused | `webkit` |
+  | Critical system processes: csrss, wininit, winlogon, lsass, services, smss, launchd, loginwindow, kernel_task | Refused | `critical` |
+  | The compositor or display server: dwm, WindowServer, Xorg, Xwayland, gnome-shell, mutter, kwin, sway, Hyprland, weston, wayfire, labwc, river, niri, cosmic-comp, gamescope, xfwm4, cinnamon, muffin, marco | Refused | `compositor` |
+  | svchost | Redirected to Stop-Service | `svchost` |
+  | Docker and other container processes: docker-proxy, dockerd, containerd and its shims, `com.docker.*`, vpnkit, gvproxy, rootlessport, slirp4netns, pasta, conmon | Redirected to "Stop container" | `container` |
+  | WSL processes: wslrelay, wslhost, wslservice, wsl | Explained | `wsl` |
+
+**The plan (#87):** `kill::plan_kill(&Facts, &NavajaProcess) -> KillPlan` is pure, like `explain()`, and signals nothing.
+- R is `explain()`'s holder. The plan descends from it through the process table, counting an edge only under rule 1, so a child whose PPID is stale, or whose start time can't be read, is left out and listed in `left_out` with why. The targets come deepest first, and among siblings the newest first; each has a role: `holder` (R), `heir`, `also_holds` (a descendant that holds a socket on the port too) or `descendant`.
+- Names match case-insensitively with `.exe` dropped, taken from the image path where the table has one. A process with no start time, or with no name at all, is refused (`unverified`, `unidentified`) rather than guessed at; a descendant that has exited (a zombie) is skipped.
+- Any refusal, for R or a descendant, refuses the whole plan and leaves `targets` empty, so a kill never stops half a tree.
+- The holder of another user's socket is refused as `other_user` with `NeedsRoot` unless Navaja runs as root: Navaja compares the socket's uid with its own effective uid on Linux and macOS. That covers a macOS root listener and mDNSResponder, whose PID the kernel's list names (#85); the copy command that adds `sudo` comes with #91.
+- A holder that heads a systemd unit is refused as `systemd_unit`, for the unit's command (`systemctl [--user] stop`); a holder deeper in a unit is planned, with the unit named in `unit`.
+- A reused PID (Windows) is never a target. Its heirs, children of that PID that started after the socket was made and before the PID's current owner, become the roots, with role `heir`; with none the plan is refused as `pid_reused`. `root` is then empty, since the holder's identity is gone.
+- `supervisors` names the respawners in R's chain, R included, the nearest of each kind: nodemon (`nodemon` or `nodemon.js` among its arguments), `node --watch` (a `--watch` or `--watch-path` flag before the script), dotnet watch (`dotnet-watch.dll`), watchexec, uvicorn with `--reload`, and pm2 (its `PM2 v… God Daemon` title, or `pm2/lib/Daemon.js` on Windows). `holds` says the supervisor is R itself. The plan never targets an ancestor of R; the view offers "Stop <supervisor>" as a separate confirmation.
+- Socket holders on the port that R didn't launch are listed in `outside`; the plan doesn't kill them.
 
 - **Reused PIDs (Windows):** an owner PID created after the socket's timestamp counts as reused. `why` then looks for inheriting children; if there are none, the kill is refused.
 - **Elevation in v1:** Navaja shows a classified reason plus a guarded copy command that checks the expected start time. A privileged helper comes after v1.

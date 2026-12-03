@@ -1,0 +1,31 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "takenMs": 1796287367899,
+  "root": {
+    "pid": 2540,
+    "startedMs": 1796287363808
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 2540,
+        "startedMs": 1796287363808
+      },
+      "parent": null,
+      "name": {
+        "value": "Python"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": []
+}

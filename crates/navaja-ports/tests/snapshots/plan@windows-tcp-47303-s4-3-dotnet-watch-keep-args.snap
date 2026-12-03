@@ -1,0 +1,40 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47303-s4-3-dotnet-watch-keep-args.json
+---
+{
+  "port": 47303,
+  "proto": "tcp",
+  "takenMs": 1796289883718,
+  "root": {
+    "pid": 6140,
+    "startedMs": 1796289882924
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 6140,
+        "startedMs": 1796289882924
+      },
+      "parent": null,
+      "name": {
+        "value": "s43app.exe"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 8288,
+      "name": {
+        "value": "dotnet.exe"
+      },
+      "kind": "dotnet_watch",
+      "holds": false
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

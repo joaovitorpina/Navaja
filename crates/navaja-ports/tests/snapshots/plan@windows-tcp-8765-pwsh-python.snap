@@ -1,0 +1,31 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-8765-pwsh-python.json
+---
+{
+  "port": 8765,
+  "proto": "tcp",
+  "takenMs": 1796287070244,
+  "root": {
+    "pid": 2896,
+    "startedMs": 1796287068839
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 2896,
+        "startedMs": 1796287068839
+      },
+      "parent": null,
+      "name": {
+        "value": "python.exe"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": []
+}
