@@ -24,6 +24,18 @@ ts-rs = { workspace = true, optional = true }
 libc = "0.2.190"
 procfs = { version = "0.18.0", default-features = false }
 
+# sys/windows (#78): owner tables, Toolhelp, process times, image and token
+# (ADR 0001). The app already pulls windows-sys 0.61; this adds features.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Threading",
+] }
+
 [lints]
 workspace = true
 

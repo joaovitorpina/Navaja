@@ -114,10 +114,10 @@ fn socket_query_defaults_to_tcp_on_every_port() {
     assert_eq!(q.port, None);
 }
 
-/// macOS and Windows stay stubs until #78 and #81; Linux has its own tests
-/// in `sys/linux/tests.rs` since #77.
+/// macOS stays a stub until #81; Linux and Windows have their own tests in
+/// `sys/linux/tests.rs` (#77) and `sys/windows/tests.rs` (#78).
 #[test]
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn native_platform_is_a_stub_until_its_issue() {
     let p = sys::native();
     let not_supported = PortsError::not_supported();
@@ -178,6 +178,7 @@ fn sample_facts() -> Facts {
                 pid: Field::Value(18244),
                 uid: Field::Unavailable(Reason::NotSupported),
                 created_ms: Field::Value(started + 3_000),
+                pid_reused: Field::Value(false),
             },
             Socket {
                 proto: Proto::Tcp,
@@ -187,6 +188,7 @@ fn sample_facts() -> Facts {
                 pid: Field::Value(18244),
                 uid: Field::Unavailable(Reason::NotSupported),
                 created_ms: Field::Value(started + 3_000),
+                pid_reused: Field::Value(false),
             },
             Socket {
                 proto: Proto::Udp,
@@ -196,6 +198,7 @@ fn sample_facts() -> Facts {
                 pid: Field::Unavailable(Reason::NeedsElevation),
                 uid: Field::Unavailable(Reason::NotSupported),
                 created_ms: Field::Unavailable(Reason::NeedsElevation),
+                pid_reused: Field::Unavailable(Reason::NeedsElevation),
             },
         ],
         table: ProcessTable {
@@ -376,4 +379,38 @@ fn platform_is_object_safe_and_shareable() {
     shareable::<dyn Platform>();
     let boxed: Box<dyn Platform> = Box::new(sys::native());
     assert_eq!(boxed.process(1, Detail::Basic).pid, 1);
+}
+
+#[test]
+fn owner_started_after_the_socket_is_a_reused_pid() {
+    let created = Field::Value(1_764_700_000_000);
+    let started = |ms: i64| Field::Value(1_764_700_000_000 + ms);
+    // A hand-built Windows row: the process behind the PID started a minute
+    // after the socket, so it can't have created it.
+    assert_eq!(pid_reused(&created, &started(60_000)), Field::Value(true));
+    // The owner started first, as a socket's creator always does.
+    assert_eq!(pid_reused(&created, &started(-5_000)), Field::Value(false));
+    // Within the slack of the 15.6 ms clock both times come from.
+    assert_eq!(
+        pid_reused(&created, &started(PID_REUSE_SLACK_MS)),
+        Field::Value(false)
+    );
+    assert_eq!(
+        pid_reused(&created, &started(PID_REUSE_SLACK_MS + 1)),
+        Field::Value(true)
+    );
+}
+
+#[test]
+fn owner_verification_keeps_the_reason_it_could_not_check() {
+    let created = Field::Value(1_764_700_000_000);
+    let unreadable = Field::Unavailable(Reason::NeedsElevation);
+    assert_eq!(
+        pid_reused(&created, &unreadable),
+        Field::Unavailable(Reason::NeedsElevation)
+    );
+    assert_eq!(
+        pid_reused(&Field::Unavailable(Reason::NotSupported), &Field::Value(0)),
+        Field::Unavailable(Reason::NotSupported)
+    );
 }

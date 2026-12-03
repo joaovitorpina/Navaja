@@ -21,4 +21,14 @@ uid: Field<number>,
  * (Windows `liCreateTimestamp`, used to spot a reused owner PID).
  * `NotSupported` where the OS doesn't record it.
  */
-createdMs: Field<number>, };
+createdMs: Field<number>, 
+/**
+ * Owner verification (architecture §7, Reused PIDs): `true` when the
+ * process `pid` names now started after the socket was created, so the
+ * PID was reused and the socket is held by an earlier process (or a
+ * child that inherited it). `false` once the check passed. Unavailable
+ * with the reason of whichever time couldn't be read, and `NotSupported`
+ * where the OS finds the holder itself (Linux, macOS), so the PID can't
+ * be stale. See [`pid_reused`].
+ */
+pidReused: Field<boolean>, };

@@ -152,6 +152,34 @@ pub struct Socket {
     /// (Windows `liCreateTimestamp`, used to spot a reused owner PID).
     /// `NotSupported` where the OS doesn't record it.
     pub created_ms: Field<i64>,
+    /// Owner verification (architecture §7, Reused PIDs): `true` when the
+    /// process `pid` names now started after the socket was created, so the
+    /// PID was reused and the socket is held by an earlier process (or a
+    /// child that inherited it). `false` once the check passed. Unavailable
+    /// with the reason of whichever time couldn't be read, and `NotSupported`
+    /// where the OS finds the holder itself (Linux, macOS), so the PID can't
+    /// be stale. See [`pid_reused`].
+    pub pid_reused: Field<bool>,
+}
+
+/// How far an owner's start time may pass a socket's creation time before
+/// the PID counts as reused: the Windows clock behind both ticks every
+/// 15.6 ms, and the two are read separately.
+pub const PID_REUSE_SLACK_MS: i64 = 1_000;
+
+/// Owner verification for one socket: whether the owner that started at
+/// `owner_started_ms` can have created a socket at `created_ms`. An owner
+/// that started more than [`PID_REUSE_SLACK_MS`] after the socket is a later
+/// process that got the same PID.
+pub fn pid_reused(created_ms: &Field<i64>, owner_started_ms: &Field<i64>) -> Field<bool> {
+    match (created_ms, owner_started_ms) {
+        (Field::Value(created), Field::Value(started)) => {
+            Field::Value(*started > created.saturating_add(PID_REUSE_SLACK_MS))
+        }
+        (Field::Unavailable(reason), _) | (_, Field::Unavailable(reason)) => {
+            Field::Unavailable(*reason)
+        }
+    }
 }
 
 /// A snapshot of every process the platform can see: the parent chain and
