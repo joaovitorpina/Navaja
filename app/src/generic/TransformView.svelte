@@ -158,7 +158,7 @@
         {#each spec.modes as id (id)}
           {@const label = meta.actions.find((a) => a.id === id)?.label ?? id}
           <label
-            class="cursor-pointer border-l border-muted px-3 py-1.5 first:border-l-0 has-checked:bg-accent has-checked:text-canvas has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            class="cursor-pointer border-l border-muted px-3 py-1.5 first:border-l-0 has-checked:bg-accent has-checked:text-canvas has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-current"
           >
             <input
               type="radio"
