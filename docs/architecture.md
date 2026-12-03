@@ -366,7 +366,7 @@ pub trait ContainerEngine: Send + Sync { fn published(&self) -> …; fn stop(&se
 |---|---|---|
 | Windows | `GetExtendedTcpTable` and `GetExtendedUdpTable`, with the socket's `liCreateTimestamp` | Toolhelp; the command line from `ProcessCommandLineInformation` (a PEB read where that call is missing); the working directory, for `why` only, from a PEB read (the 32-bit PEB for a WOW64 process), whose offsets live in `sys/windows/peb.rs` (spike S4.1) |
 | Linux | `/proc/net` and fd inodes (procfs) | `/proc/<pid>` |
-| macOS | `pcblist_n` lists every socket with its uid (spike S4.2); libproc finds the holders among the processes Navaja may read | `sysctl KERN_PROC_PID`; libproc for the image; `KERN_PROCARGS2` for the command line; `PROC_PIDVNODEPATHINFO` for the working directory |
+| macOS | `pcblist_n` lists every socket with its uid and last user's PID (spike S4.2); libproc finds the holders among the processes Navaja may read, and the list's PID names the rest | `sysctl KERN_PROC_PID`; libproc for the image; `KERN_PROCARGS2` for the command line; `PROC_PIDVNODEPATHINFO` for the working directory |
 
 rustix provides signals and pidfd on Unix.
 
@@ -377,8 +377,10 @@ rustix provides signals and pidfd on Unix.
 - The systemd unit comes from the cgroup path, as a system unit or a user unit (`systemctl --user`). A process in a `.scope`, such as a terminal tab or a login session, has no unit.
 - Start times use the boot time read once per run, so a `ProcId` stays the same between snapshots even when the wall clock is adjusted.
 
-**macOS details (#81):**
-- The kernel's lists (`net.inet.{tcp,udp}.pcblist_n`) give every listener and bound UDP socket with its uid, root's included, without root. libproc gives the PID only for processes Navaja may read (its own user's), so any other socket keeps its uid with PID `NeedsRoot`, as on Linux. #82 reads the PID the lists also carry.
+**macOS details (#81, #82):**
+- The kernel's lists (`net.inet.{tcp,udp}.pcblist_n`) give every listener and bound UDP socket with its uid, root's included, without root. libproc gives the PID only for processes Navaja may read (its own user's).
+- Any other socket takes the PID the list carries, `so_last_pid`: the last process to use it, the one `lsof` and `netstat -anv` name (spike S4.2). Navaja takes it only when that process is one whose fds it was refused, so a last user that has exited, or one it could read without finding the socket, never names it; the PID is then `NeedsRoot`, as on Linux. A socket the kernel made carries PID 0 and stays `NeedsRoot` too. A record too short to hold the PID keeps its uid with PID `NotSupported`, never a guess. A socket delegated to another process (`so_e_pid`) still names the process that uses it, its holder.
+- A listener shared by several processes that Navaja can't read comes back once, with the last one to use it.
 - A list whose layout Navaja doesn't recognise fails the query (`QueryFailed`) rather than answering with only the sockets libproc can see.
 - A socket fd matches a list entry by the kernel's socket handle when both have one, so two `SO_REUSEPORT` sockets on one port keep their own holders, and one held by several processes comes back once per holder.
 - The command line (`KERN_PROCARGS2`) and working directory of another user's process need root (spike S4.1); the kernel's (PID 0) are `Protected`, a zombie's `Exited`.
