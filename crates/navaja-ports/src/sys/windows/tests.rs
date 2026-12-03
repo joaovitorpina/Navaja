@@ -602,9 +602,9 @@ fn every_version_fixture_replays_through_the_peb_layout() {
             let args = split(&t.command_line);
             assert!(args[0].to_ascii_lowercase().ends_with("cmd.exe"), "{at}");
             assert!(
-                args[1..]
-                    .iter()
-                    .all(|a| a.chars().all(|c| matches!(c, 'x' | '"' | '\\' | ' ' | '\t'))),
+                args[1..].iter().all(|a| a
+                    .chars()
+                    .all(|c| matches!(c, 'x' | '"' | '\\' | ' ' | '\t'))),
                 "{at}: {args:?}"
             );
         }
