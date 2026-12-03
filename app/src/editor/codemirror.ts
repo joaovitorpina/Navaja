@@ -5,7 +5,8 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { json } from '@codemirror/lang-json';
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { diagnosticCount, type Diagnostic as Marker, setDiagnostics } from '@codemirror/lint';
+import { Compartment, EditorState, type Extension, type Text } from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -15,6 +16,7 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { Attachment } from 'svelte/attachments';
+import type { Diagnostic } from '$bindings/Diagnostic';
 import { copyText } from '$lib/ipc';
 import { EDITOR_MAX_BYTES, LANGUAGE_MAX_BYTES, utf8Length } from './size';
 
@@ -52,6 +54,8 @@ export interface EditorOptions {
   onChange: (bytes: number, text: () => string) => void;
   /** A paste or drop that would pass EDITOR_MAX_BYTES: the whole new text, which the editor leaves out. */
   onOversize: (text: string) => void;
+  /** The editor once it exists, and null once it is gone, for showMarkers. */
+  onView?: (view: EditorView | null) => void;
 }
 
 export function codeMirror(options: EditorOptions): Attachment<HTMLElement> {
@@ -150,11 +154,51 @@ export function codeMirror(options: EditorOptions): Attachment<HTMLElement> {
         ],
       }),
     });
+    options.onView?.(view);
     return () => {
       destroyed = true;
+      options.onView?.(null);
       view.destroy();
     };
   };
+}
+
+const isHighSurrogate = (unit: number) => unit >= 0xd800 && unit < 0xdc00;
+
+/**
+ * Where Rust's diagnostics fall in `doc` (architecture §6). A line is 1-based;
+ * a column is 1-based in UTF-16 code units, as CodeMirror counts positions,
+ * so an astral character before it counts as two. Both sides end a line at
+ * `\n`, `\r\n` or `\r` (tools/json/format.rs). A marker covers the one
+ * character at its column, both halves of an astral one, or the whole line
+ * when there is no column; at the end of a line it is a point. A place past
+ * the text is moved to its end. A diagnostic without a line has no place.
+ */
+export function markersFor(
+  doc: Text,
+  items: readonly Diagnostic[],
+  message: (item: Diagnostic) => string,
+): Marker[] {
+  const markers: Marker[] = [];
+  for (const item of items) {
+    if (item.line === null) continue;
+    const line = doc.line(Math.min(Math.max(item.line, 1), doc.lines));
+    let from = line.from;
+    let to = line.to;
+    if (item.column !== null) {
+      from = Math.min(line.from + Math.max(item.column, 1) - 1, line.to);
+      const astral = from + 1 < line.to && isHighSurrogate(line.text.charCodeAt(from - line.from));
+      to = from === line.to ? from : from + (astral ? 2 : 1);
+    }
+    markers.push({ from, to, severity: item.severity, message: message(item) });
+  }
+  return markers;
+}
+
+/** Replaces the editor's markers with `markers` (none clears them). */
+export function showMarkers(view: EditorView, markers: readonly Marker[]) {
+  if (markers.length === 0 && diagnosticCount(view.state) === 0) return;
+  view.dispatch(setDiagnostics(view.state, markers));
 }
 
 // The app's light and dark tokens (app.css), so the editor follows the theme.
@@ -177,6 +221,29 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--color-subtle)',
     outline: '1px solid var(--color-line)',
   },
+  // Markers (markersFor) and their hover tooltip, in the theme's colours in
+  // place of @codemirror/lint's fixed ones: errors in the danger colour,
+  // warnings and notes in the accent.
+  '.cm-lintRange-error, .cm-lintRange-warning, .cm-lintRange-info, .cm-lintRange-hint': {
+    backgroundImage: 'none',
+    textDecoration: 'underline wavy var(--color-accent)',
+    textDecorationSkipInk: 'none',
+    textUnderlineOffset: '3px',
+  },
+  '.cm-lintRange-error': { textDecorationColor: 'var(--color-danger)' },
+  '.cm-lintPoint-error:after, .cm-lintPoint-warning:after, .cm-lintPoint-info:after, .cm-lintPoint-hint:after':
+    { borderBottomColor: 'var(--color-accent)' },
+  '.cm-lintPoint-error:after': { borderBottomColor: 'var(--color-danger)' },
+  '.cm-tooltip': {
+    color: 'var(--color-fg)',
+    backgroundColor: 'var(--color-surface)',
+    border: '1px solid var(--color-line)',
+    borderRadius: '0.375rem',
+  },
+  '.cm-diagnostic-error, .cm-diagnostic-warning, .cm-diagnostic-info, .cm-diagnostic-hint': {
+    borderLeft: '5px solid var(--color-accent)',
+  },
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--color-danger)' },
 });
 
 // The input fills the space its view gives it.
