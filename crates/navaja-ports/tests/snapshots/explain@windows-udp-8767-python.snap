@@ -1,0 +1,101 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "holder": {
+    "pid": {
+      "value": 7944
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "python.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796287068562
+    },
+    "uptimeMs": {
+      "value": 1702
+    },
+    "cwd": {
+      "value": "D:\\a\\Navaja\\Navaja"
+    },
+    "command": {
+      "value": [
+        "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 2564,
+            "name": {
+              "value": "svchost.exe"
+            }
+          },
+          {
+            "pid": 10016,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 6460,
+            "name": {
+              "value": "Runner.Listener.exe"
+            }
+          },
+          {
+            "pid": 8064,
+            "name": {
+              "value": "Runner.Worker.exe"
+            }
+          },
+          {
+            "pid": 3584,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 7944,
+            "name": {
+              "value": "python.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

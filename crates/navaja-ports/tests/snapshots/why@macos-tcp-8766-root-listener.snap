@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-8766-root-listener.json
+---
+Port 8766 (TCP) is held by Python (PID 2543), running 4s
+  started from  unavailable (needs root)
+  launched by   ... > Runner.Worker > bash > sudo > Python
+  command       unavailable (needs root)
+
+To free it:  pd kill 8766

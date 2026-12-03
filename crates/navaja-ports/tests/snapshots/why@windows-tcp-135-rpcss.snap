@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-135-rpcss.json
+---
+Port 135 (TCP) is held by svchost.exe (PID 1068), running 6m 22s
+  started from  C:\Windows\system32
+  launched by   wininit.exe > services.exe > svchost.exe
+  command       C:\Windows\system32\svchost.exe <redacted> <redacted> <redacted>
+
+To free it:  pd kill 135

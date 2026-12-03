@@ -1,0 +1,82 @@
+{
+  "port": 445,
+  "proto": "tcp",
+  "nowMs": 1796287070296,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 445,
+      "pid": {
+        "value": 4
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796286690764
+      },
+      "pidReused": {
+        "value": false
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v6",
+      "localAddr": "::",
+      "localPort": 445,
+      "pid": {
+        "value": 4
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796286690764
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287070294,
+    "rows": [
+      {
+        "pid": 4,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796286677581
+        },
+        "image": {
+          "unavailable": "protected"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 4,
+      "startedMs": {
+        "value": 1796286677581
+      },
+      "name": {
+        "value": "System"
+      },
+      "exe": {
+        "unavailable": "protected"
+      },
+      "cmdline": {
+        "unavailable": "protected"
+      },
+      "user": {
+        "unavailable": "protected"
+      },
+      "cwd": {
+        "unavailable": "protected"
+      }
+    }
+  ],
+  "findings": []
+}

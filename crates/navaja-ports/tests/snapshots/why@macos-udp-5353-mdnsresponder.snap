@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-udp-5353-mdnsresponder.json
+---
+Port 5353 (UDP) is held by mDNSResponder (PID 215), running 2m 25s
+  started from  unavailable (needs root)
+  launched by   launchd > mDNSResponder
+  command       unavailable (needs root)
+
+To free it:  pd kill 5353

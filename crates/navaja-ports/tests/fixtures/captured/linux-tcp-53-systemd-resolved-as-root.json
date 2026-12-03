@@ -1,0 +1,122 @@
+{
+  "port": 53,
+  "proto": "tcp",
+  "nowMs": 1796287035124,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.53",
+      "localPort": 53,
+      "pid": {
+        "value": 786
+      },
+      "uid": {
+        "value": 991
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.54",
+      "localPort": 53,
+      "pid": {
+        "value": 786
+      },
+      "uid": {
+        "value": 991
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287035123,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796286934080
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd"
+        }
+      },
+      {
+        "pid": 786,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796286943450
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd-resolved"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 786,
+      "startedMs": {
+        "value": 1796286943450
+      },
+      "name": {
+        "value": "systemd-resolved"
+      },
+      "exe": {
+        "value": "/usr/lib/systemd/systemd-resolved"
+      },
+      "cmdline": {
+        "value": [
+          "/usr/lib/systemd/systemd-resolved"
+        ]
+      },
+      "user": {
+        "value": "systemd-resolve"
+      },
+      "cwd": {
+        "value": "/"
+      }
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796286934080
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "value": "/usr/lib/systemd/systemd"
+      },
+      "cmdline": {
+        "value": [
+          "/sbin/init"
+        ]
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": [
+    {
+      "kind": "systemd_unit",
+      "pid": 786,
+      "unit": "systemd-resolved.service",
+      "scope": "system"
+    }
+  ]
+}

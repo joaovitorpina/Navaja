@@ -1,0 +1,95 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-udp-8767-python.json
+---
+{
+  "port": 8767,
+  "proto": "udp",
+  "holder": {
+    "pid": {
+      "value": 2540
+    },
+    "uid": {
+      "value": 501
+    },
+    "pidReused": false,
+    "name": {
+      "value": "Python"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796287363808
+    },
+    "uptimeMs": {
+      "value": 4093
+    },
+    "cwd": {
+      "value": "~/work/Navaja/Navaja"
+    },
+    "command": {
+      "value": [
+        "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python",
+        "<redacted>",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "launchd"
+            }
+          },
+          {
+            "pid": 1000,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 1011,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 1026,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 1037,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 2537,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 2540,
+            "name": {
+              "value": "Python"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

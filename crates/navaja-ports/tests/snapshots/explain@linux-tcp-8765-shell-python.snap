@@ -1,0 +1,107 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8765-shell-python.json
+---
+{
+  "port": 8765,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 3805
+    },
+    "uid": {
+      "value": 1001
+    },
+    "pidReused": false,
+    "name": {
+      "value": "python3.12"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796287030980
+    },
+    "uptimeMs": {
+      "value": 4116
+    },
+    "cwd": {
+      "value": "~/work/Navaja/Navaja"
+    },
+    "command": {
+      "value": [
+        "python3",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 1927,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 1990,
+            "name": {
+              "value": "Runner.Listener"
+            }
+          },
+          {
+            "pid": 2010,
+            "name": {
+              "value": "Runner.Worker"
+            }
+          },
+          {
+            "pid": 3800,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 3801,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 3805,
+            "name": {
+              "value": "python3.12"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "stop_unit",
+    "unit": {
+      "name": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  }
+}
