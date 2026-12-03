@@ -522,7 +522,7 @@ cargo xtask tool-gate origin/main
 
 - **Commit first.** `tool-gate` compares `<base>...HEAD`, so it sees committed changes only. Before your first commit it prints `tool-gate: no new tool in this diff` and exits 0. Look for `tool-gate: ok (text tool: <id>)`, or `tool-gate: ok (system tool: <id>)` when the PR also adds a crate or changes the bindings.
 - **The base** is the branch your PR targets, fetched from the main repository; CI passes `origin/<target branch>`. In a fork, add the main repository as a remote, such as `upstream`, fetch it and pass `upstream/main`.
-- **Bindings:** CI also runs `cargo xtask bindings --check`. The bindings come only from the crates listed in [`bindings.rs`](../xtask/src/bindings.rs), today `navaja-core` and the app crate, so a text tool leaves them unchanged. A system tool's crate gets bindings once `xtask bindings` exports it, which is a `host-change` PR; after that, the tool PR commits the regenerated `app/src/bindings/**`.
+- **Bindings:** CI also runs `cargo xtask bindings --check`. The bindings come only from the crates listed in [`bindings.rs`](../xtask/src/bindings.rs), today `navaja-core`, `navaja-ports` and the app crate, so a text tool leaves them unchanged. A system tool's crate gets bindings once `xtask bindings` exports it, which is a `host-change` PR; after that, the tool PR commits the regenerated `app/src/bindings/**`.
 
 In tests, call your tool through `navaja_core::run_single(TOOL, action, input)`, not `invoke`, as [`tools/uuid/tests.rs`](../tools/uuid/tests.rs) does. It runs the output and error-code checks, returns `Result<Value, ToolError>`, and panics if the metadata is invalid.
 
