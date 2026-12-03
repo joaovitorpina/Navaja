@@ -20,6 +20,7 @@ macro_rules! register_tools {
 }
 
 register_tools! {
+    json,
     uuid,
 }
 
