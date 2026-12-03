@@ -760,3 +760,54 @@ jobs:
               [ ! -f "$OUT/$phase-findings.md" ] || cat "$OUT/$phase-findings.md"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # S3.2: does tools/json/format.rs format 50 MB in 1 s or less, with peak
+  # memory at most 3 times the input, and handle 100,000 nesting levels
+  # without overflow? scripts/spikes/s3-2.sh runs scripts/spikes/s3-2-harness.rs
+  # inside the tools crate with `cargo test --release`: each mode on 50 MiB of
+  # pretty and of minified JSON, on 40 MiB and 1 MiB of minified JSON, and on a
+  # document 100,000 levels deep, timed, with a counting allocator for the
+  # peak. The step summary gets its table, with a verdict per row; the job
+  # fails only if the harness can't finish (a stack overflow aborts it).
+  # Lifetime: deleted once S3.2 is recorded in docs/spikes.md, with
+  # scripts/spikes/s3-2.sh and s3-2-harness.rs.
+  s3-2:
+    name: S3.2 JSON at scale (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pinned runner labels (never -latest), as in ci.yml.
+        os: [windows-2025, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - name: Run the harness (release)
+        run: |
+          scripts/spikes/s3-2.sh "$RUNNER_TEMP/s3-2.tsv" | tee "$RUNNER_TEMP/s3-2.log"
+
+      - name: Summary
+        if: always()
+        env:
+          OS: ${{ matrix.os }}
+        run: |
+          {
+            echo "### S3.2 JSON at scale: $OS"
+            echo
+            grep '^|' "$RUNNER_TEMP/s3-2.log" || echo 'The harness did not finish; see the log.'
+            echo
+            echo 'Peak: the input plus the most the run allocated above what was live before it; a realloc counts both blocks.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/s3-2.tsv" ]; then
+            echo 'Raw rows (os, document, mode, input bytes, median ms, min ms, max ms, peak bytes, output bytes, result, verdict):'
+            cat "$RUNNER_TEMP/s3-2.tsv"
+          fi
