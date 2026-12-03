@@ -2573,10 +2573,12 @@ dependencies = [
 name = "navaja-ports"
 version = "0.0.0"
 dependencies = [
+ "libc",
  "navaja-core",
  "serde",
  "serde_json",
  "ts-rs",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
