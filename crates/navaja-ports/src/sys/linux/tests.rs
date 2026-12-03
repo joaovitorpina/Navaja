@@ -256,6 +256,12 @@ fn cmdline_splits_on_nul_and_keeps_empty_arguments() {
         split_cmdline(b"node\0server.js\0\0--port\0"),
         vec!["node", "server.js", "", "--port"]
     );
+    // Node's process.title (pm2) fills the old arguments with NULs.
+    assert_eq!(
+        split_cmdline(b"PM2 v7.1.2: God Daemon (/home/dev/.pm2)\0\0\0\0\0\0"),
+        vec!["PM2 v7.1.2: God Daemon (/home/dev/.pm2)"]
+    );
+    assert!(split_cmdline(b"\0\0").is_empty());
     assert_eq!(
         split_cmdline(b"nginx: worker process"),
         vec!["nginx: worker process"]

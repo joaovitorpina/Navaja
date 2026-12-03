@@ -171,7 +171,9 @@ pub fn explain(facts: &Facts) -> Explanation {
 
     let mut holders = holders.into_iter();
     let holder = holders.next();
-    let fix = holder.as_ref().map_or(Fix::Nothing, fix_for);
+    let fix = holder
+        .as_ref()
+        .map_or(Fix::Nothing, |holder| fix_for(facts, holder));
     Explanation {
         port: facts.port,
         proto: facts.proto,
@@ -291,7 +293,7 @@ fn unattributed_holder(reason: Reason, uid: Field<u32>) -> Holder {
     }
 }
 
-fn fix_for(holder: &Holder) -> Fix {
+fn fix_for(facts: &Facts, holder: &Holder) -> Fix {
     if holder.pid_reused {
         return Fix::Unavailable {
             reason: Reason::Exited,
@@ -305,11 +307,40 @@ fn fix_for(holder: &Holder) -> Fix {
         Field::Value(pid) if SYSTEM_PIDS.contains(&pid) => Fix::Unavailable {
             reason: Reason::Protected,
         },
-        Field::Value(_) => match &holder.unit {
-            Some(unit) => Fix::StopUnit { unit: unit.clone() },
-            None => Fix::Kill,
+        Field::Value(pid) => match &holder.unit {
+            Some(unit) if heads_unit(facts, pid, unit) => Fix::StopUnit { unit: unit.clone() },
+            _ => Fix::Kill,
         },
     }
+}
+
+/// The unit a process runs in, from its [`Finding::SystemdUnit`].
+fn unit_of(facts: &Facts, pid: u32) -> Option<(&str, UnitScope)> {
+    facts.findings.iter().find_map(|f| match f {
+        Finding::SystemdUnit {
+            pid: unit_pid,
+            unit,
+            scope,
+        } if *unit_pid == pid => Some((unit.as_str(), *scope)),
+        Finding::SystemdUnit { .. } => None,
+    })
+}
+
+/// Whether `pid` heads `unit`: it runs in the unit itself, and its parent
+/// (along [`walk`]) doesn't, so it is the process the unit started, which
+/// systemd starts again. A holder deeper in a unit, such as a server a
+/// terminal or a CI runner's agent started, is killed instead: stopping the
+/// unit would stop everything else in it (spike S4.3a, ADR 0007). A chain
+/// that ends at the holder counts as heading it.
+fn heads_unit(facts: &Facts, pid: u32, unit: &Unit) -> bool {
+    let own = (unit.name.as_str(), unit.scope);
+    if unit_of(facts, pid) != Some(own) {
+        return false;
+    }
+    let (chain, _) = walk(&facts.table, pid);
+    chain
+        .get(1)
+        .is_none_or(|&parent| unit_of(facts, parent) != Some(own))
 }
 
 /// The process's name, or its image's file name from the table.

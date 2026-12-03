@@ -121,16 +121,25 @@ impl Platform for LinuxPlatform {
         process::info(pid, detail)
     }
 
-    /// The systemd unit of each process holding a socket on `port`.
+    /// The systemd unit of each process holding a socket on `port`, and of
+    /// each of their ancestors along the parent chain
+    /// ([`walk`](crate::gather::walk)). `explain` compares a holder's unit
+    /// with its parent's: the unit is the fix only when the holder heads it
+    /// (spike S4.3a, ADR 0007).
     fn findings(&self, port: u16, proto: Proto, facts: &Facts) -> Vec<Finding> {
-        let mut pids: Vec<u32> = facts
+        let mut pids: Vec<u32> = Vec::new();
+        for holder in facts
             .sockets
             .iter()
             .filter(|s| s.local_port == port && s.proto == proto)
             .filter_map(|s| s.pid.value().copied())
-            .collect();
-        pids.sort_unstable();
-        pids.dedup();
+        {
+            for pid in crate::gather::walk(&facts.table, holder).0 {
+                if !pids.contains(&pid) {
+                    pids.push(pid);
+                }
+            }
+        }
         pids.into_iter()
             .filter_map(|pid| {
                 let text = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;

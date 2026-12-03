@@ -223,21 +223,89 @@ fn a_reused_pid_hides_the_later_process_and_has_no_fix() {
     );
 }
 
+fn unit_finding(pid: u32, unit: &str) -> Finding {
+    Finding::SystemdUnit {
+        pid,
+        unit: unit.into(),
+        scope: UnitScope::User,
+    }
+}
+
+fn user_unit(name: &str) -> Unit {
+    Unit {
+        name: name.into(),
+        scope: UnitScope::User,
+    }
+}
+
 #[test]
-fn a_systemd_unit_on_the_holder_or_an_ancestor_becomes_the_fix() {
+fn a_unit_the_holder_heads_becomes_the_fix() {
+    // systemd-run --user node server.js: the holder is the unit's first
+    // process, and its parent (the user manager) is in no unit.
     let mut f = nodemon_tree();
-    f.findings.push(Finding::SystemdUnit {
-        pid: 200,
-        unit: "dev.service".into(),
-        scope: UnitScope::User,
-    });
+    f.findings.push(unit_finding(300, "dev.service"));
     let e = explain(&f);
-    let unit = Unit {
-        name: "dev.service".into(),
-        scope: UnitScope::User,
-    };
-    assert_eq!(e.holder.unwrap().unit, Some(unit.clone()));
-    assert_eq!(e.fix, Fix::StopUnit { unit });
+    assert_eq!(e.holder.unwrap().unit, Some(user_unit("dev.service")));
+    assert_eq!(
+        e.fix,
+        Fix::StopUnit {
+            unit: user_unit("dev.service")
+        }
+    );
+}
+
+#[test]
+fn a_holder_whose_parent_runs_in_another_unit_still_heads_its_own() {
+    let mut f = nodemon_tree();
+    f.findings.push(unit_finding(300, "dev.service"));
+    f.findings.push(unit_finding(200, "other.service"));
+    assert_eq!(
+        explain(&f).fix,
+        Fix::StopUnit {
+            unit: user_unit("dev.service")
+        }
+    );
+}
+
+#[test]
+fn a_holder_deeper_in_a_unit_is_killed_and_the_unit_still_named() {
+    // A CI runner's agent, or a terminal running as a service: the server's
+    // parents run in the same unit, so stopping it would stop them too.
+    let mut f = nodemon_tree();
+    for pid in [300, 200, 100] {
+        f.findings
+            .push(unit_finding(pid, "hosted-compute-agent.service"));
+    }
+    let e = explain(&f);
+    assert_eq!(
+        e.holder.unwrap().unit,
+        Some(user_unit("hosted-compute-agent.service"))
+    );
+    assert_eq!(e.fix, Fix::Kill);
+}
+
+#[test]
+fn a_unit_only_an_ancestor_runs_in_is_named_but_not_the_fix() {
+    let mut f = nodemon_tree();
+    f.findings.push(unit_finding(200, "dev.service"));
+    let e = explain(&f);
+    assert_eq!(e.holder.unwrap().unit, Some(user_unit("dev.service")));
+    assert_eq!(e.fix, Fix::Kill);
+}
+
+#[test]
+fn a_holder_whose_chain_ends_at_it_heads_its_unit() {
+    let mut f = nodemon_tree();
+    // PID 200 now names a process that started after the holder.
+    f.table.rows[1] = row(200, Some(100), 1, "/usr/bin/other");
+    f.findings.push(unit_finding(300, "dev.service"));
+    f.findings.push(unit_finding(200, "dev.service"));
+    assert_eq!(
+        explain(&f).fix,
+        Fix::StopUnit {
+            unit: user_unit("dev.service")
+        }
+    );
 }
 
 #[test]
