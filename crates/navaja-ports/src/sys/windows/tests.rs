@@ -1,13 +1,24 @@
-//! Error mapping and owner verification on hand-built rows, and live tests
-//! against this machine's own sockets and processes (windows-2025 in CI,
-//! where the job runs elevated).
+//! Error mapping, owner verification, command-line splitting and the PEB
+//! layout on hand-built input and the version fixtures, and live tests
+//! against this machine's own sockets and processes and child processes,
+//! 64-bit and WOW64 (windows-2025 in CI, where the job runs elevated).
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER};
 
-use super::ffi::{self, RawSocket, ipv4_of, port_of};
-use super::process::file_name;
+use std::collections::HashMap;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
+
+use super::args::split;
+use super::ffi::{self, PEB_OPENS, Process, RawSocket, ipv4_of, port_of};
+use super::fixture::{self, redact_arguments};
+use super::peb::{self, Memory, Param, Peb, PebError};
+use super::process::{file_name, peb_string, trim_dir};
 use super::sockets::{Row, verify};
 use super::{FILETIME_UNIX_EPOCH, WindowsPlatform, classify, filetime_ms, now_ms};
 use crate::model::{
@@ -287,9 +298,14 @@ fn own_process_reads_every_field_this_issue_covers() {
     );
     let user = info.user.value().expect("own user");
     assert!(!user.is_empty());
-    // #79 reads these.
-    assert_eq!(info.cmdline, Field::Unavailable(Reason::NotSupported));
-    assert_eq!(info.cwd, Some(Field::Unavailable(Reason::NotSupported)));
+    // std splits this process's command line by the same rules.
+    let args: Vec<String> = std::env::args().collect();
+    assert_eq!(info.cmdline, Field::Value(args));
+    let cwd = std::env::current_dir().expect("current dir");
+    assert_eq!(
+        info.cwd,
+        Some(Field::Value(cwd.to_string_lossy().into_owned()))
+    );
     assert_eq!(WindowsPlatform.process(pid, Detail::Basic).cwd, None);
 }
 
@@ -321,6 +337,10 @@ fn a_ppl_gives_values_or_s4_1s_reason() {
         assert!(info.started_ms.value().is_some(), "{info:?}");
         assert!(info.user.value().is_some(), "{info:?}");
         assert!(row.started_ms.value().is_some(), "{row:?}");
+        // The command line needs only the limited handle; the PEB is
+        // protected.
+        assert!(info.cmdline.value().is_some(), "{info:?}");
+        assert_eq!(info.cwd, Some(Field::Unavailable(Reason::Protected)));
     } else {
         // S4.1, unelevated: it refuses even a limited handle.
         for f in [&info.started_ms, &row.started_ms] {
@@ -328,6 +348,8 @@ fn a_ppl_gives_values_or_s4_1s_reason() {
         }
         assert_eq!(info.exe, Field::Unavailable(Reason::NeedsElevation));
         assert_eq!(info.user, Field::Unavailable(Reason::NeedsElevation));
+        assert_eq!(info.cmdline, Field::Unavailable(Reason::NeedsElevation));
+        assert_eq!(info.cwd, Some(Field::Unavailable(Reason::NeedsElevation)));
     }
 }
 
@@ -359,5 +381,428 @@ fn a_pid_that_is_gone_is_exited() {
     let info = WindowsPlatform.process(0xFFFF_FFF0, Detail::Why);
     assert_eq!(info.exe, Field::Unavailable(Reason::Exited));
     assert_eq!(info.user, Field::Unavailable(Reason::Exited));
+    assert_eq!(info.cmdline, Field::Unavailable(Reason::Exited));
     assert_eq!(info.cwd, Some(Field::Unavailable(Reason::Exited)));
+}
+
+// Command lines, working directories and the PEB (#79).
+
+fn strings(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| (*s).to_owned()).collect()
+}
+
+#[test]
+fn command_lines_split_like_the_c_runtime() {
+    // Microsoft's table for the C runtime's parsing, after a program.
+    let cases: &[(&str, &[&str])] = &[
+        (r#"p "abc" d e"#, &["p", "abc", "d", "e"]),
+        (r#"p a\\b d"e f"g h"#, &["p", r"a\\b", "de fg", "h"]),
+        (r#"p a\\\"b c d"#, &["p", r#"a\"b"#, "c", "d"]),
+        (r#"p a\\\\"b c" d e"#, &["p", r"a\\b c", "d", "e"]),
+        (r#"p a"b"" c d"#, &["p", r#"ab" c d"#]),
+        // Empty arguments, blanks, tabs and a quote left open.
+        (r#"p "" x"#, &["p", "", "x"]),
+        ("p \t a  b \t", &["p", "a", "b"]),
+        (r#"p "open to the end"#, &["p", "open to the end"]),
+        (r#"p """#, &["p", ""]),
+        (r"p back\slash\", &["p", r"back\slash\"]),
+        // The program: quotes toggle, backslashes are literal.
+        (
+            r#""C:\Program Files\app.exe" --x"#,
+            &[r"C:\Program Files\app.exe", "--x"],
+        ),
+        (r#"C:\a"b c"\d.exe e"#, &[r"C:\ab c\d.exe", "e"]),
+        (r"C:\tools\x.exe", &[r"C:\tools\x.exe"]),
+    ];
+    for (line, want) in cases {
+        assert_eq!(split(line), strings(want), "{line}");
+    }
+    assert!(split("").is_empty());
+}
+
+#[test]
+fn working_directories_lose_the_trailing_backslash_but_not_on_a_root() {
+    assert_eq!(trim_dir(r"C:\work\"), r"C:\work");
+    assert_eq!(trim_dir(r"C:\work"), r"C:\work");
+    assert_eq!(trim_dir(r"C:\"), r"C:\");
+    assert_eq!(trim_dir(r"\\server\share\"), r"\\server\share");
+}
+
+/// Memory built by hand: little-endian values at addresses.
+#[derive(Default)]
+struct Fake(HashMap<u64, Vec<u8>>);
+
+impl Fake {
+    fn put(&mut self, at: u64, bytes: &[u8]) -> &mut Self {
+        self.0.insert(at, bytes.to_vec());
+        self
+    }
+
+    fn utf16(&mut self, at: u64, s: &str) -> &mut Self {
+        let b: Vec<u8> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        self.put(at, &b)
+    }
+}
+
+impl Memory for Fake {
+    fn read(&self, addr: u64, len: usize) -> Result<Vec<u8>, u32> {
+        self.0
+            .get(&addr)
+            .filter(|b| b.len() >= len)
+            .map(|b| b[..len].to_vec())
+            .ok_or(299)
+    }
+}
+
+/// A 64-bit UNICODE_STRING.
+fn us64(len: u16, buf: u64) -> Vec<u8> {
+    [
+        &len.to_le_bytes()[..],
+        &len.to_le_bytes(),
+        &[0; 4],
+        &buf.to_le_bytes(),
+    ]
+    .concat()
+}
+
+/// A 32-bit UNICODE_STRING.
+fn us32(len: u16, buf: u32) -> Vec<u8> {
+    [
+        &len.to_le_bytes()[..],
+        &len.to_le_bytes(),
+        &buf.to_le_bytes(),
+    ]
+    .concat()
+}
+
+#[test]
+fn the_peb_layout_reads_64_bit_and_wow64_parameters() {
+    let (cmd, cwd) = (r#""C:\a.exe" b"#, r"C:\w\");
+    let mut m = Fake::default();
+    // 64-bit: PEB at 0x1000, parameters at 0x2000, normalized.
+    m.put(0x1020, &0x2000u64.to_le_bytes())
+        .put(0x2008, &1u32.to_le_bytes())
+        .put(0x2070, &us64(24, 0x3000))
+        .put(0x2038, &us64(10, 0x4000))
+        .utf16(0x3000, cmd)
+        .utf16(0x4000, cwd);
+    // WOW64: 32-bit PEB at 0x5000, parameters at 0x6000, not yet
+    // normalized, so the buffers are offsets from the parameters.
+    m.put(0x5010, &0x6000u32.to_le_bytes())
+        .put(0x6008, &0u32.to_le_bytes())
+        .put(0x6040, &us32(24, 0x100))
+        .put(0x6024, &us32(10, 0x200))
+        .utf16(0x6100, cmd)
+        .utf16(0x6200, cwd);
+    for at in [Peb::Native(0x1000), Peb::Wow64(0x5000)] {
+        assert_eq!(
+            peb::read(&m, at, Param::CommandLine),
+            Ok(cmd.to_owned()),
+            "{at:?}"
+        );
+        assert_eq!(
+            peb::read(&m, at, Param::CurrentDirectory),
+            Ok(cwd.to_owned()),
+            "{at:?}"
+        );
+    }
+}
+
+#[test]
+fn the_peb_layout_reports_what_stopped_it() {
+    let mut m = Fake::default();
+    m.put(0x1020, &0u64.to_le_bytes());
+    // No PEB (a minimal process), or no parameters yet.
+    assert_eq!(
+        peb::read(&m, Peb::Native(0), Param::CommandLine),
+        Err(PebError::NoParameters)
+    );
+    assert_eq!(
+        peb::read(&m, Peb::Native(0x1000), Param::CommandLine),
+        Err(PebError::NoParameters)
+    );
+    // An odd length, or a length past the maximum.
+    let mut m = Fake::default();
+    m.put(0x1020, &0x2000u64.to_le_bytes())
+        .put(0x2008, &1u32.to_le_bytes())
+        .put(0x2070, &us64(3, 0x3000))
+        .put(
+            0x2038,
+            &[
+                &8u16.to_le_bytes()[..],
+                &4u16.to_le_bytes(),
+                &[0; 4],
+                &0x4000u64.to_le_bytes(),
+            ]
+            .concat(),
+        );
+    assert_eq!(
+        peb::read(&m, Peb::Native(0x1000), Param::CommandLine),
+        Err(PebError::BadString)
+    );
+    assert_eq!(
+        peb::read(&m, Peb::Native(0x1000), Param::CurrentDirectory),
+        Err(PebError::BadString)
+    );
+    // A read the OS refused keeps its error; an empty string is empty.
+    assert_eq!(
+        peb::read(&m, Peb::Wow64(0x9000), Param::CommandLine),
+        Err(PebError::Os(299))
+    );
+    m.put(0x2070, &us64(0, 0));
+    assert_eq!(
+        peb::read(&m, Peb::Native(0x1000), Param::CommandLine),
+        Ok(String::new())
+    );
+}
+
+#[test]
+fn redaction_keeps_the_program_and_the_layout() {
+    let line: Vec<u16> = r#""C:\x y\cmd.exe" /k "a b" c\"d"#.encode_utf16().collect();
+    let out = String::from_utf16_lossy(&redact_arguments(&line));
+    assert_eq!(out, r#""C:\x y\cmd.exe" xx "x x" x\"x"#);
+    assert_eq!(redact_arguments(&line).len(), line.len());
+}
+
+#[test]
+fn every_version_fixture_replays_through_the_peb_layout() {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(fixture::dir())
+        .expect("fixture dir")
+        .map(|e| e.expect("entry").path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("peb-") && n.ends_with(".json"))
+        })
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "no PEB version fixtures");
+    for path in &files {
+        let (os, targets) = fixture::load(path);
+        let kinds: Vec<_> = targets.iter().map(|t| t.peb).collect();
+        assert!(
+            kinds.iter().any(|p| matches!(p, Peb::Native(_)))
+                && kinds.iter().any(|p| matches!(p, Peb::Wow64(_))),
+            "{}: a 64-bit and a WOW64 target",
+            path.display()
+        );
+        for t in &targets {
+            let at = format!("{} ({os}), {}", path.display(), t.label);
+            assert_eq!(
+                peb::read(&t.memory, t.peb, Param::CommandLine).as_ref(),
+                Ok(&t.command_line),
+                "{at}"
+            );
+            assert_eq!(
+                peb::read(&t.memory, t.peb, Param::CurrentDirectory).as_ref(),
+                Ok(&t.current_directory),
+                "{at}"
+            );
+            // The program is kept and the rest is redacted.
+            let args = split(&t.command_line);
+            assert!(args[0].to_ascii_lowercase().ends_with("cmd.exe"), "{at}");
+            assert!(
+                args[1..]
+                    .iter()
+                    .all(|a| a.chars().all(|c| c == 'x' || c == '"' || c == '\\')),
+                "{at}: {args:?}"
+            );
+        }
+    }
+}
+
+/// `cmd.exe` from `C:\Windows\System32` (64-bit) or `SysWOW64` (32-bit).
+fn cmd_exe(system_dir: &str) -> String {
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_owned());
+    format!(r"{root}\{system_dir}\cmd.exe")
+}
+
+/// Arguments with spaces, quotes, backslashes, a tab and an empty one. `cmd`
+/// echoes the marker once it is running, then `rem` ignores the rest, and
+/// `/k` keeps it waiting on stdin.
+const CHILD_ARGS: &[&str] = &[
+    "/d",
+    "/k",
+    "echo",
+    "navaja-ready",
+    "&",
+    "rem",
+    "two words",
+    r#"quote"inside"#,
+    r"dir with\",
+    r"back\slash",
+    "",
+    "tab\there",
+];
+
+/// A running `cmd.exe`, killed when dropped.
+struct Cmd(Child);
+
+impl Drop for Cmd {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test starts a child with known arguments and working directory to read them back"
+)]
+fn start_cmd(exe: &str, cwd: &Path) -> Cmd {
+    let mut child = std::process::Command::new(exe)
+        .args(CHILD_ARGS)
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap_or_else(|e| panic!("start {exe}: {e}"));
+    // Wait until it has run its first command, so its parameters (the
+    // 32-bit ones too) are in place.
+    let mut out = child.stdout.take().expect("stdout");
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        let mut buf = [0u8; 256];
+        while let Ok(n) = out.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            seen.extend_from_slice(&buf[..n]);
+            if seen.windows(12).any(|w| w == b"navaja-ready") {
+                let _ = tx.send(());
+                break;
+            }
+        }
+    });
+    let cmd = Cmd(child);
+    rx.recv_timeout(Duration::from_secs(60))
+        .unwrap_or_else(|_| panic!("{exe} never echoed its marker"));
+    cmd
+}
+
+/// A fresh working directory for a child.
+fn child_dir(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("navaja-79 {} {label}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create dir");
+    dir
+}
+
+fn reads_a_child_back(system_dir: &str, label: &str, wow64: bool) {
+    let exe = cmd_exe(system_dir);
+    let dir = child_dir(label);
+    let child = start_cmd(&exe, &dir);
+    let pid = child.0.id();
+    let mut want = vec![exe.clone()];
+    want.extend(strings(CHILD_ARGS));
+    let dir_s = dir.to_str().expect("a UTF-8 temp dir").to_owned();
+
+    let info = WindowsPlatform.process(pid, Detail::Why);
+    assert_eq!(info.cmdline, Field::Value(want.clone()), "{info:?}");
+    assert_eq!(info.cwd, Some(Field::Value(dir_s)), "{info:?}");
+    assert!(
+        info.exe
+            .value()
+            .is_some_and(|e| e.eq_ignore_ascii_case(&exe)),
+        "{info:?}"
+    );
+
+    // The PEB holds the same command line: the read used where
+    // ProcessCommandLineInformation isn't available.
+    let p = Process::open(pid).expect("open child");
+    let from_peb = peb_string(pid, &p, Param::CommandLine).expect("PEB command line");
+    assert_eq!(split(&from_peb), want);
+    let vm = Process::open_for_peb(pid).expect("open child for the PEB");
+    let at = vm.peb().expect("PEB address");
+    assert_eq!(matches!(at, Peb::Wow64(_)), wow64, "{at:?}");
+
+    drop(child);
+    let _ = std::fs::remove_dir(&dir);
+}
+
+#[test]
+fn reads_a_64_bit_childs_command_line_and_working_directory() {
+    reads_a_child_back("System32", "x64", false);
+}
+
+#[test]
+fn reads_a_wow64_childs_command_line_and_working_directory() {
+    reads_a_child_back("SysWOW64", "wow64", true);
+}
+
+#[test]
+fn only_why_reads_the_peb() {
+    let pid = own_pid();
+    let peb_opens = || PEB_OPENS.with(std::cell::Cell::get);
+    let before = peb_opens();
+    WindowsPlatform.sockets(&all(1)).expect("sockets");
+    WindowsPlatform.process_table().expect("process table");
+    let basic = WindowsPlatform.process(pid, Detail::Basic);
+    assert!(basic.cmdline.value().is_some(), "{basic:?}");
+    assert_eq!(peb_opens(), before, "sockets, process_table and Basic");
+    WindowsPlatform.process(pid, Detail::Why);
+    assert_eq!(peb_opens(), before + 1, "Why reads it once");
+}
+
+#[test]
+fn every_process_gives_a_command_line_or_one_reason() {
+    let table = WindowsPlatform.process_table().expect("process table");
+    let mut unclassified = Vec::new();
+    for row in &table.rows {
+        let info = WindowsPlatform.process(row.pid, Detail::Why);
+        match &info.cmdline {
+            Field::Value(args) => assert!(args.iter().any(|a| !a.is_empty()), "{info:?}"),
+            Field::Unavailable(Reason::QueryFailed) => unclassified.push(info.clone()),
+            Field::Unavailable(_) => {}
+        }
+        match &info.cwd {
+            Some(Field::Value(dir)) => assert!(!dir.is_empty(), "{info:?}"),
+            Some(Field::Unavailable(Reason::QueryFailed)) => unclassified.push(info.clone()),
+            Some(Field::Unavailable(_)) => {}
+            None => panic!("Why gives a working directory field: {info:?}"),
+        }
+    }
+    assert!(
+        unclassified.is_empty(),
+        "command lines or working directories S4.1 has no reason for: {unclassified:#?}"
+    );
+    // The System process has neither: it is the kernel.
+    let system = WindowsPlatform.process(4, Detail::Why);
+    assert!(system.cmdline.reason().is_some(), "{system:?}");
+}
+
+/// Writes a PEB version fixture for this Windows build to the path in
+/// `NAVAJA_PEB_FIXTURE` (tests/fixtures/windows/README.md).
+#[test]
+#[ignore = "writes a PEB version fixture; run by hand (tests/fixtures/windows/README.md)"]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "asks cmd.exe for the Windows version to record in the fixture"
+)]
+fn capture_peb_fixture() {
+    let out = std::env::var_os("NAVAJA_PEB_FIXTURE").expect("set NAVAJA_PEB_FIXTURE");
+    let ver = std::process::Command::new(cmd_exe("System32"))
+        .args(["/d", "/c", "ver"])
+        .output()
+        .expect("ver");
+    let os = String::from_utf8_lossy(&ver.stdout).trim().to_owned();
+    // A directory with nothing of the machine's user in its name.
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_owned());
+    let dir = PathBuf::from(format!(r"{root}\System32\drivers\etc"));
+    let mut targets = Vec::new();
+    for (system_dir, label) in [("System32", "x64"), ("SysWOW64", "wow64")] {
+        let child = start_cmd(&cmd_exe(system_dir), &dir);
+        let pid = child.0.id();
+        let vm = Process::open_for_peb(pid).expect("open for the PEB");
+        let at = vm.peb().expect("PEB address");
+        targets.push(fixture::capture(label, &vm, at));
+    }
+    let doc = serde_json::json!({
+        "os": os,
+        "how": "capture_peb_fixture: cmd.exe from System32 and SysWOW64, arguments after the program redacted (tests/fixtures/windows/README.md)",
+        "targets": targets,
+    });
+    let text = serde_json::to_string_pretty(&doc).expect("JSON") + "\n";
+    std::fs::write(&out, text).expect("write fixture");
 }

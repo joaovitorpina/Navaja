@@ -211,6 +211,19 @@ jobs:
       - name: nextest
         run: cargo nextest run --workspace
 
+      # TEMPORARY (#79): writes the windows-2025 PEB version fixture to the
+      # log, to be committed; removed before merge.
+      - name: TEMP capture the PEB fixture (#79)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          NAVAJA_PEB_FIXTURE: ${{ runner.temp }}\peb.json
+        run: |
+          cargo nextest run -p navaja-ports --run-ignored only -E 'test(capture_peb_fixture)'
+          Write-Output "----- PEB FIXTURE BEGIN -----"
+          Get-Content -Raw $env:NAVAJA_PEB_FIXTURE
+          Write-Output "----- PEB FIXTURE END -----"
+
       - name: doctests
         run: cargo test --doc --workspace
 

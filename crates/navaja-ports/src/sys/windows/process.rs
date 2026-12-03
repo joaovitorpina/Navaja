@@ -1,16 +1,22 @@
 //! Processes: PID, parent and image name from a Toolhelp snapshot, and from
 //! a `PROCESS_QUERY_LIMITED_INFORMATION` handle the start time
-//! (`GetProcessTimes`), image path (`QueryFullProcessImageNameW`) and user
-//! (the token's).
+//! (`GetProcessTimes`), image path (`QueryFullProcessImageNameW`), user (the
+//! token's) and command line (`ProcessCommandLineInformation`). For `why`
+//! only, the working directory comes from the PEB, through a handle that
+//! adds `PROCESS_VM_READ` (spike S4.1).
 //!
-//! Unelevated, that handle opens the user's own processes and other users'
-//! non-SYSTEM ones; SYSTEM's and PPL processes refuse it (`NeedsElevation`).
-//! Elevated, only a PPL refuses what it needs (`Protected`) (spike S4.1).
+//! Unelevated, the limited handle opens the user's own processes and other
+//! users' non-SYSTEM ones; SYSTEM's and PPL processes refuse it
+//! (`NeedsElevation`). Elevated, only a PPL refuses what it needs
+//! (`Protected`). The PEB read needs more: unelevated, another user's or an
+//! elevated process refuses it (`NeedsElevation`), where the command line
+//! still reads; elevated, only a PPL's does (`Protected`).
 
 use std::path::Path;
 
-use super::ffi::{self, Entry, Process};
-use super::{IDLE_PID, SYSTEM_PID, classify, filetime_ms};
+use super::ffi::{self, CommandLineError, Entry, Process};
+use super::peb::{self, Param, Peb, PebError};
+use super::{IDLE_PID, SYSTEM_PID, args, classify, filetime_ms};
 use crate::model::{Detail, Field, ProcessInfo, ProcessRow, Reason};
 
 /// The reason for `code` from a query of `pid`, opened as `process` when
@@ -102,21 +108,91 @@ fn snapshot_name(pid: u32) -> Option<String> {
         .map(|e| e.exe_name)
 }
 
-/// One process's details. The command line and working directory are
-/// `NotSupported` until #79.
+/// The reason a query of `pid` through `p` failed with `code`: `Exited` once
+/// the process has exited, whatever the error said.
+fn failed(pid: u32, code: u32, p: &Process) -> Reason {
+    if p.exited() {
+        Reason::Exited
+    } else {
+        reason(pid, code, Some(p))
+    }
+}
+
+/// The reason a process gave an empty command line or working directory:
+/// a minimal process (System, Registry, Memory Compression, Secure System)
+/// has no PEB and none of either, so it is `Protected`, never an empty
+/// string.
+fn empty(pid: u32, p: &Process) -> Reason {
+    if p.exited() {
+        Reason::Exited
+    } else if pid == SYSTEM_PID || matches!(p.peb(), Ok(Peb::Native(0) | Peb::Wow64(0))) {
+        Reason::Protected
+    } else {
+        Reason::QueryFailed
+    }
+}
+
+/// One string of `pid`'s process parameters, read from its PEB (the 32-bit
+/// one for a WOW64 process). `p` is the limited handle already open.
+pub(super) fn peb_string(pid: u32, p: &Process, param: Param) -> Result<String, Reason> {
+    let vm = Process::open_for_peb(pid).map_err(|code| failed(pid, code, p))?;
+    let at = vm.peb().map_err(|code| failed(pid, code, p))?;
+    peb::read(&vm, at, param).map_err(|e| match e {
+        PebError::Os(code) => failed(pid, code, p),
+        _ if p.exited() => Reason::Exited,
+        PebError::NoParameters => Reason::Protected,
+        PebError::BadString => Reason::QueryFailed,
+    })
+}
+
+/// The command line, split into arguments: `ProcessCommandLineInformation`,
+/// or the PEB where this Windows lacks that call.
+fn cmdline(pid: u32, p: &Process) -> Field<Vec<String>> {
+    let line = match p.command_line() {
+        Ok(line) => Ok(line),
+        Err(CommandLineError::Unavailable) => peb_string(pid, p, Param::CommandLine),
+        Err(CommandLineError::Os(code)) => Err(failed(pid, code, p)),
+    };
+    match line.map(|l| args::split(&l)) {
+        Ok(args) if args.iter().any(|a| !a.is_empty()) => Field::Value(args),
+        Ok(_) => Field::Unavailable(empty(pid, p)),
+        Err(r) => Field::Unavailable(r),
+    }
+}
+
+/// A working directory as Windows keeps it, `C:\work\`, without the
+/// trailing backslash Windows adds, except on a drive's root (`C:\`).
+pub(super) fn trim_dir(dir: &str) -> &str {
+    let root = dir.len() == 3 && dir.ends_with(":\\");
+    match dir.strip_suffix('\\') {
+        Some(trimmed) if !root && !trimmed.is_empty() => trimmed,
+        _ => dir,
+    }
+}
+
+/// The working directory, from the PEB: only for `why`.
+fn cwd(pid: u32, p: &Process) -> Field<String> {
+    match peb_string(pid, p, Param::CurrentDirectory) {
+        Ok(dir) if !dir.is_empty() => Field::Value(trim_dir(&dir).to_owned()),
+        Ok(_) => Field::Unavailable(empty(pid, p)),
+        Err(r) => Field::Unavailable(r),
+    }
+}
+
+/// One process's details. The working directory, the one field that reads
+/// the PEB, only for [`Detail::Why`].
 pub(super) fn info(pid: u32, detail: Detail) -> ProcessInfo {
     let p = match open(pid) {
         Ok(p) => p,
         Err(reason) => {
+            // Every field, the command line and working directory included,
+            // has the reason the open gave.
             let mut info = ProcessInfo::unavailable(pid, detail, reason);
             info.exe = Field::Unavailable(no_image(pid, reason));
-            if reason != Reason::Exited {
-                info.cmdline = Field::Unavailable(Reason::NotSupported);
-                info.cwd =
-                    (detail == Detail::Why).then_some(Field::Unavailable(Reason::NotSupported));
-                if let Some(name) = snapshot_name(pid) {
-                    info.name = Field::Value(name);
-                }
+            if reason != Reason::Exited
+                && let Some(name) = snapshot_name(pid)
+            {
+                info.name = Field::Value(name);
             }
             return info;
         }
@@ -133,8 +209,8 @@ pub(super) fn info(pid: u32, detail: Detail) -> ProcessInfo {
         started_ms: started(pid, &p),
         name,
         exe,
-        cmdline: Field::Unavailable(Reason::NotSupported),
+        cmdline: cmdline(pid, &p),
         user: p.user().map_err(|code| reason(pid, code, Some(&p))).into(),
-        cwd: (detail == Detail::Why).then_some(Field::Unavailable(Reason::NotSupported)),
+        cwd: (detail == Detail::Why).then(|| cwd(pid, &p)),
     }
 }

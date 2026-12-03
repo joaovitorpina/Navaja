@@ -17,9 +17,14 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
+use windows_sys::Wdk::System::Threading::{
+    NtQueryInformationProcess, PROCESSINFOCLASS, ProcessBasicInformation,
+    ProcessCommandLineInformation, ProcessWow64Information,
+};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_INSUFFICIENT_BUFFER, FILETIME, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
-    NO_ERROR,
+    CloseHandle, ERROR_INSUFFICIENT_BUFFER, ERROR_PARTIAL_COPY, FILETIME, GetLastError, HANDLE,
+    INVALID_HANDLE_VALUE, NO_ERROR, NTSTATUS, RtlNtStatusToDosError, STATUS_INVALID_INFO_CLASS,
+    STATUS_NOT_IMPLEMENTED, STATUS_NOT_SUPPORTED, STILL_ACTIVE,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GetExtendedTcpTable, GetExtendedUdpTable, MIB_TCP6ROW_OWNER_MODULE, MIB_TCP6TABLE_OWNER_MODULE,
@@ -32,14 +37,18 @@ use windows_sys::Win32::Security::{
     GetTokenInformation, LookupAccountSidW, SID_NAME_USE, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER,
     TokenElevation, TokenUser,
 };
+use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessInformation, GetProcessTimes, OpenProcess, OpenProcessToken,
-    PROCESS_PROTECTION_LEVEL_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION,
-    ProcessProtectionLevelInfo, QueryFullProcessImageNameW,
+    GetCurrentProcess, GetExitCodeProcess, GetProcessInformation, GetProcessTimes, OpenProcess,
+    OpenProcessToken, PROCESS_ACCESS_RIGHTS, PROCESS_PROTECTION_LEVEL_INFORMATION,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ, ProcessProtectionLevelInfo,
+    QueryFullProcessImageNameW,
 };
+
+use super::peb::{Memory, Peb};
 
 /// `PROTECTION_LEVEL_NONE`: not a protected process.
 const PROTECTION_LEVEL_NONE: u32 = 0xFFFF_FFFE;
@@ -253,19 +262,145 @@ pub(super) fn snapshot() -> Result<Vec<Entry>, u32> {
     Ok(out)
 }
 
+/// Why `ProcessCommandLineInformation` gave no command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CommandLineError {
+    /// This Windows doesn't have the information class (it came in 8.1):
+    /// read the PEB instead.
+    Unavailable,
+    /// The Win32 error for the call's NTSTATUS.
+    Os(u32),
+}
+
+/// `ProcessCommandLineInformation`'s buffer: the header and 32,767 UTF-16
+/// units, rounded up to 8.
+const COMMAND_LINE_BUFFER: usize = 16 + 65_536;
+
+/// The Win32 error for an NTSTATUS, as Win32 functions would report it.
+fn dos_error(status: NTSTATUS) -> u32 {
+    // SAFETY: RtlNtStatusToDosError has no pointer arguments.
+    unsafe { RtlNtStatusToDosError(status) }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many PEB reads this thread opened, for the test that only `why`
+    /// reads the PEB.
+    pub(super) static PEB_OPENS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A process opened with `PROCESS_QUERY_LIMITED_INFORMATION`, the least
-/// access each query here needs (spike S4.1).
+/// access each query here needs (spike S4.1), or with `PROCESS_VM_READ` as
+/// well to read its PEB.
 pub(super) struct Process(Handle);
 
 impl Process {
     pub(super) fn open(pid: u32) -> Result<Self, u32> {
+        Self::open_with(pid, PROCESS_QUERY_LIMITED_INFORMATION)
+    }
+
+    /// Opens `pid` to read its PEB: `PROCESS_QUERY_LIMITED_INFORMATION |
+    /// PROCESS_VM_READ`, the least access a PEB read needs.
+    pub(super) fn open_for_peb(pid: u32) -> Result<Self, u32> {
+        #[cfg(test)]
+        PEB_OPENS.with(|n| n.set(n.get() + 1));
+        Self::open_with(pid, PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ)
+    }
+
+    fn open_with(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<Self, u32> {
         // SAFETY: OpenProcess has no pointer arguments.
-        let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        let h = unsafe { OpenProcess(access, 0, pid) };
         if h.is_null() {
             Err(last_error())
         } else {
             Ok(Self(Handle(h)))
         }
+    }
+
+    /// `NtQueryInformationProcess` for a fixed-size class, into `out`.
+    fn query<T>(&self, class: PROCESSINFOCLASS, out: &mut T) -> Result<(), NTSTATUS> {
+        // SAFETY: `out` is a valid, writable `T` of the size given.
+        let st = unsafe {
+            NtQueryInformationProcess(
+                self.0.0,
+                class,
+                std::ptr::from_mut(out).cast(),
+                size_of::<T>() as u32,
+                null_mut(),
+            )
+        };
+        if st == 0 { Ok(()) } else { Err(st) }
+    }
+
+    /// The command line, `ProcessCommandLineInformation`: needs only this
+    /// limited handle, and reaches elevated processes a PEB read can't
+    /// (spike S4.1).
+    pub(super) fn command_line(&self) -> Result<String, CommandLineError> {
+        // A UNICODE_STRING followed by its buffer: a command line is at most
+        // 32,767 UTF-16 units, so 64 KiB plus the header always fits.
+        // 8-aligned for the pointer.
+        let mut buf = vec![0u64; COMMAND_LINE_BUFFER / 8];
+        let mut got = 0u32;
+        // SAFETY: `buf` holds COMMAND_LINE_BUFFER bytes, 8-aligned.
+        let st = unsafe {
+            NtQueryInformationProcess(
+                self.0.0,
+                ProcessCommandLineInformation,
+                buf.as_mut_ptr().cast(),
+                COMMAND_LINE_BUFFER as u32,
+                &mut got,
+            )
+        };
+        match st {
+            0 => {}
+            STATUS_INVALID_INFO_CLASS | STATUS_NOT_IMPLEMENTED | STATUS_NOT_SUPPORTED => {
+                return Err(CommandLineError::Unavailable);
+            }
+            st => return Err(CommandLineError::Os(dos_error(st))),
+        }
+        let len = usize::from((buf[0] & 0xFFFF) as u16);
+        let start = (buf[1] as usize).wrapping_sub(buf.as_ptr() as usize);
+        if len == 0 {
+            return Ok(String::new());
+        }
+        if !len.is_multiple_of(2)
+            || !start.is_multiple_of(2)
+            || start
+                .checked_add(len)
+                .is_none_or(|end| end > COMMAND_LINE_BUFFER)
+        {
+            return Err(CommandLineError::Os(ERROR_PARTIAL_COPY));
+        }
+        // SAFETY: the OS wrote a UNICODE_STRING whose buffer lies inside
+        // `buf` (checked above: `len` bytes from `start`, 2-aligned).
+        let units = unsafe {
+            std::slice::from_raw_parts(buf.as_ptr().cast::<u8>().add(start).cast::<u16>(), len / 2)
+        };
+        Ok(String::from_utf16_lossy(units))
+    }
+
+    /// Where the PEB is: the 32-bit one for a WOW64 process, otherwise the
+    /// native one. Each NTSTATUS comes back as its Win32 error.
+    pub(super) fn peb(&self) -> Result<Peb, u32> {
+        let mut peb32 = 0usize;
+        self.query(ProcessWow64Information, &mut peb32)
+            .map_err(dos_error)?;
+        if peb32 != 0 {
+            return Ok(Peb::Wow64(peb32 as u64));
+        }
+        // PROCESS_BASIC_INFORMATION: six pointer-sized fields, the PEB second.
+        let mut pbi = [0usize; 6];
+        self.query(ProcessBasicInformation, &mut pbi)
+            .map_err(dos_error)?;
+        Ok(Peb::Native(pbi[1] as u64))
+    }
+
+    /// Whether the process has exited (its handle still opens).
+    pub(super) fn exited(&self) -> bool {
+        let mut code = 0u32;
+        // SAFETY: `code` is a u32 for the call to fill.
+        let ok = unsafe { GetExitCodeProcess(self.0.0, &mut code) };
+        ok != 0 && code != STILL_ACTIVE as u32
     }
 
     /// The creation time from `GetProcessTimes`, as a FILETIME.
@@ -316,6 +451,31 @@ impl Process {
             )
         };
         (ok != 0).then_some(info.ProtectionLevel != PROTECTION_LEVEL_NONE)
+    }
+}
+
+impl Memory for Process {
+    fn read(&self, addr: u64, len: usize) -> Result<Vec<u8>, u32> {
+        let mut buf = vec![0u8; len];
+        let mut got = 0usize;
+        // SAFETY: `buf` holds `len` bytes; the address is in the other
+        // process, which ReadProcessMemory checks.
+        let ok = unsafe {
+            ReadProcessMemory(
+                self.0.0,
+                addr as usize as *const c_void,
+                buf.as_mut_ptr().cast(),
+                len,
+                &mut got,
+            )
+        };
+        if ok == 0 {
+            Err(last_error())
+        } else if got != len {
+            Err(ERROR_PARTIAL_COPY)
+        } else {
+            Ok(buf)
+        }
     }
 }
 
