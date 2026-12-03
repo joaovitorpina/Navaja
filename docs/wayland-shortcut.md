@@ -44,4 +44,4 @@ Pick keys the desktop does not use yet, such as Super+Shift+N. If the desktop sa
 
 ## Other systems
 
-On Windows, macOS and X11, Navaja's own global shortcut is planned (roadmap M2b, item 5). The steps above also work in a GNOME or Plasma X11 session.
+On Windows, macOS and X11, record Navaja's own global shortcut in Settings instead. In a Wayland session, Settings shows the `navaja --toggle` command to bind. The steps above also work in a GNOME or Plasma X11 session.

@@ -62,6 +62,12 @@ pub trait ShellPlatform: Sync {
         false
     }
 
+    /// Whether this session can have a global shortcut (src/hotkey.rs):
+    /// Windows, macOS and X11 can, a Wayland session cannot (ADR 0001).
+    fn global_shortcut_available(&self) -> bool {
+        true
+    }
+
     /// Sets the webview engine's own preferences. Called once, on the main
     /// thread, for the main window's webview. Only macOS sets any.
     fn set_webview_preferences(&self, _webview: &PlatformWebview) {}

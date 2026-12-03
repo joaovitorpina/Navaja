@@ -38,6 +38,9 @@ serde_json = { workspace = true }
 # macos-proxy: the dead proxy on macOS too (window.rs, DEAD_PROXY). It needs
 # macOS 14, the minimum set in tauri.conf.json and .cargo/config.toml.
 tauri = { workspace = true, features = ["tray-icon", "image-png", "macos-proxy"] }
+# Registered from Rust only (src/hotkey.rs), and only outside a Wayland
+# session. The capability grants none of its commands.
+tauri-plugin-global-shortcut = "2.4.1"
 # Called from Rust only, through its free functions (src/opener.rs). Never
 # registered, so the webview has none of its commands.
 tauri-plugin-opener = "2.7.0"

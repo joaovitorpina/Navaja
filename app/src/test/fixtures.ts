@@ -159,6 +159,7 @@ export type RunAnswer = (
  */
 export function mockApp(options: {
   elevated?: boolean;
+  globalShortcut?: boolean;
   runResult?: RunEnvelope | RunAnswer;
   search?: (query: string) => SearchHit[];
   commands?: Record<string, (args: Record<string, unknown>) => unknown>;
@@ -181,6 +182,7 @@ export function mockApp(options: {
           version: '0.0.0',
           specVersion: 1,
           elevated: options.elevated ?? false,
+          globalShortcut: options.globalShortcut ?? true,
         } satisfies AppInfo;
       case 'search': {
         const query = String(args.query ?? '');
