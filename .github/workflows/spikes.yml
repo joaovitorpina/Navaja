@@ -770,7 +770,7 @@ jobs:
   # (scripts/spikes/s4-1.sh): Python listeners as the runner user, as root
   # and as a second local user, probed as the runner user and as root.
   # Windows (scripts/spikes/s4-1.ps1, s4-1-listener.ps1): PowerShell
-  # listeners as the runner's account (elevated, UAC off), a new standard
+  # listeners as the runner's account (elevated), a new standard
   # user, SYSTEM (a scheduled task) and 32-bit (WOW64), plus a protected
   # process that already listens, probed as the runner's account and as the
   # standard user. The tables go to the run summary and the JSON to an

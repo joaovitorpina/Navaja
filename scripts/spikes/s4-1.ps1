@@ -3,8 +3,8 @@
 # listener of each class? spikes.yml's s4-1 job runs it, in pwsh.
 #
 # Listeners (s4-1-listener.ps1, Windows PowerShell 5.1, on 127.0.0.1):
-# - runner: as the runner's account, which is an administrator with UAC off,
-#   so its processes are elevated;
+# - runner: as the runner's account, an administrator whose runner already
+#   runs elevated (its full token), so its processes are elevated;
 # - standard user: as s41std, a local user it creates, through
 #   Start-Process -Credential;
 # - SYSTEM: a scheduled task as LocalSystem;
@@ -12,8 +12,8 @@
 # - PPL: a listener a protected process already holds (wininit or services).
 # Then the probe, the #[ignore]d test crates/navaja-ports/tests/s4_1_probe.rs,
 # runs twice: as the runner's account (elevated) and as s41std (a standard
-# user, unelevated). A hosted runner can't give an ordinary user's UAC split
-# token, so the same-user rows with UAC on come from a person's run
+# user, unelevated). The runner's job runs with its full token, so it can't
+# give an ordinary user's UAC split token, so the same-user rows with UAC on come from a person's run
 # (s4-1-person.ps1).
 #
 # Results go to $env:S4_1_DIR (default $env:RUNNER_TEMP\s4-1): one JSON and
@@ -82,7 +82,7 @@ function PidOf([int] $port) {
 
 $me = "$env:USERDOMAIN\$env:USERNAME"
 $rows = @(
-  @('runner', 'runner account (elevated, UAC off)', 47111, (PidOf 47111), "$work\runner", 's4-1-runner', 'System32\WindowsPowerShell', $me),
+  @('runner', 'runner account (elevated)', 47111, (PidOf 47111), "$work\runner", 's4-1-runner', 'System32\WindowsPowerShell', $me),
   @('std', 'standard user', 47112, (PidOf 47112), "$work\std", 's4-1-std', 'System32\WindowsPowerShell', "$env:COMPUTERNAME\s41std"),
   @('system', 'SYSTEM', 47113, (PidOf 47113), "$work\system", 's4-1-system', 'System32\WindowsPowerShell', 'NT AUTHORITY\SYSTEM'),
   @('wow64', 'WOW64 (32-bit), runner account', 47114, (PidOf 47114), "$work\wow64", 's4-1-wow64', 'SysWOW64\WindowsPowerShell', $me)
@@ -159,5 +159,13 @@ $md | Write-Host
 if ($env:GITHUB_STEP_SUMMARY) {
   $summary = ($md -join "`n") + "`n``````n" + (Get-Content -Raw "$out\os.txt") + "``````n"
   [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, $summary, $utf8)
+}
+# The JSON in the log too, for a reader who can't download the artifact.
+foreach ($f in Get-ChildItem "$out\*.json") {
+  Write-Host "::group::$($f.Name)"
+  Write-Host "=== BEGIN $($f.Name)"
+  Get-Content -Raw $f | Write-Host
+  Write-Host "=== END $($f.Name)"
+  Write-Host '::endgroup::'
 }
 exit $status

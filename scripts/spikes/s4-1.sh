@@ -60,16 +60,18 @@ else
     sudo dscl . -create "/Users/$OTHER" PrimaryGroupID 20
     sudo dscl . -create "/Users/$OTHER" UserShell /usr/bin/false
     sudo dscl . -create "/Users/$OTHER" NFSHomeDirectory /var/empty
+    sudo dscacheutil -flushcache
   fi
 fi
+id "$OTHER"
 
 PY=$(python3 -c 'import os, sys; print(os.path.realpath(sys.executable))')
 echo "== Python: $PY"
 
 echo "== Starting the listeners"
-nohup "$PY" -c "$LISTENER" 47101 "$WORK/same" s4-1-same >/dev/null 2>&1 &
-sudo nohup "$PY" -c "$LISTENER" 47102 "$WORK/root" s4-1-root >/dev/null 2>&1 &
-sudo -u "$OTHER" nohup "$PY" -c "$LISTENER" 47103 "$WORK/other" s4-1-other >/dev/null 2>&1 &
+nohup "$PY" -c "$LISTENER" 47101 "$WORK/same" s4-1-same >"$WORK/same.log" 2>&1 &
+sudo nohup "$PY" -c "$LISTENER" 47102 "$WORK/root" s4-1-root >"$WORK/root.log" 2>&1 &
+sudo -u "$OTHER" nohup "$PY" -c "$LISTENER" 47103 "$WORK/other" s4-1-other >"$WORK/other.log" 2>&1 &
 
 pid_of() {
   if [ "$OS" = Linux ]; then
@@ -90,6 +92,7 @@ for port in 47101 47102 47103; do
   done
   if [ -z "$pid" ]; then
     echo "::error::no listener on port $port"
+    tail -n 20 "$WORK"/*.log || true
     exit 1
   fi
   PIDS+=("$pid")
@@ -148,4 +151,12 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >>"$GITHUB_STEP_SUMMARY"
 fi
 cat "$OUT"/*.md 2>/dev/null || true
+# The JSON in the log too, for a reader who can't download the artifact.
+for f in "$OUT"/*.json; do
+  echo "::group::$(basename "$f")"
+  echo "=== BEGIN $(basename "$f")"
+  cat "$f"
+  echo "=== END $(basename "$f")"
+  echo "::endgroup::"
+done
 exit "$status"

@@ -1,6 +1,6 @@
 # Spike S4.1 (docs/spikes.md), the person's half on Windows 11 with UAC on:
 # what an unelevated Navaja reads of the same user's processes, one started
-# normally and one started elevated. A hosted runner has UAC off, so it can't
+# normally and one started elevated. A hosted runner's job already runs elevated, so it can't
 # give this split token. The steps are in docs/spikes.md, S4.1.
 #
 #   -Step listen   Starts a listener from this terminal: port 47121 from a
