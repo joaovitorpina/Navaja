@@ -263,6 +263,7 @@ On all six. Start Navaja, and from then on don't touch the mouse.
 3. Tab through the tool: Version, How many, Format, Upper case, Generate, the output, and Copy. Change Version from the keyboard: the arrow keys, or Space to open the list first. Press Enter on Generate: a new UUID shows. Press Enter on Copy: its label changes to "Copied".
 4. Press Ctrl+K (Cmd+K on macOS): the palette opens with its search box focused. Type `uid`, move through the results with the arrow keys, and press Enter: the tool opens. Press Ctrl+K again, then Esc: the palette closes, and focus goes back to where it was.
 5. Tab to Settings and press Enter. Tab to Theme and pick Light, then Dark, then "Same as the system" with the keyboard: the window follows each at once.
+6. Open a Transform tool from the sidebar and click nowhere. Press F6 repeatedly: focus moves from the sidebar to the tool's first option, then into the input editor, then to the output, and then back to the sidebar. Type in the editor, then press F6: focus leaves the editor. Shift+F6 goes the other way. You can see which pane has focus each time.
 
 **Pass:** every step works without the mouse, focus is visible at every step, and Tab never gets stuck.
 

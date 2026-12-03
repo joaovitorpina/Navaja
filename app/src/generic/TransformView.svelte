@@ -178,28 +178,31 @@
   {/each}
 </form>
 
-<!-- A set height, so the editor fills it (codemirror.ts sets its height to 100%). -->
-<div class="flex h-72 flex-col">
-  <InputEditor
-    lang={spec.input.lang}
-    placeholder={spec.input.placeholder}
-    bind:band
-    onchange={(next) => (text = next)}
-    onrun={runNow}
-  />
-</div>
-{#if band === 'language' && !live}
-  <div>
-    <button
-      type="submit"
-      form={formId}
-      class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
-      aria-busy={running}
-    >
-      {t('shell.editor.run', 'Run')}
-    </button>
+<!-- The input pane: F6 and Shift+F6 move between panes (shell/panes.ts). -->
+<div class="flex flex-col gap-6" data-pane>
+  <!-- A set height, so the editor fills it (codemirror.ts sets its height to 100%). -->
+  <div class="flex h-72 flex-col">
+    <InputEditor
+      lang={spec.input.lang}
+      placeholder={spec.input.placeholder}
+      bind:band
+      onchange={(next) => (text = next)}
+      onrun={runNow}
+    />
   </div>
-{/if}
+  {#if band === 'language' && !live}
+    <div>
+      <button
+        type="submit"
+        form={formId}
+        class="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-50"
+        aria-busy={running}
+      >
+        {t('shell.editor.run', 'Run')}
+      </button>
+    </div>
+  {/if}
+</div>
 
 <ConfirmDialog
   bind:open={asking}
@@ -214,12 +217,20 @@
   oncancel={() => (pending = null)}
 />
 
-{#if error}
-  <p role="alert" class="text-sm text-danger">{t(`error.${error.code}`, error.message)}</p>
-{/if}
+<!-- The output pane, named for when F6 lands on it with nothing to focus inside. -->
+<div
+  class="flex flex-col gap-6"
+  role="group"
+  aria-label={t('shell.pane.output', 'Output')}
+  data-pane
+>
+  {#if error}
+    <p role="alert" class="text-sm text-danger">{t(`error.${error.code}`, error.message)}</p>
+  {/if}
 
-<div class="flex flex-col gap-6" aria-busy={running}>
-  {#each spec.outputs as out (out.key)}
-    <OutputView toolId={meta.id} spec={out} value={output?.[out.key]} />
-  {/each}
+  <div class="flex flex-col gap-6" aria-busy={running}>
+    {#each spec.outputs as out (out.key)}
+      <OutputView toolId={meta.id} spec={out} value={output?.[out.key]} />
+    {/each}
+  </div>
 </div>

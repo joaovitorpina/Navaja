@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMac, isPaletteShortcut } from './keys';
+import { isMac, isPaletteShortcut, paneStep } from './keys';
 
 const press = (init: KeyboardEventInit) =>
   isPaletteShortcut(
@@ -24,5 +24,26 @@ describe('palette shortcut', () => {
     // Dvorak: the K position types "t", and K sits where QWERTY has V.
     expect(press({ key: 't', code: 'KeyK' })).toBe(false);
     expect(press({ key: 'k', code: 'KeyV' })).toBe(true);
+  });
+});
+
+describe('pane keys', () => {
+  const step = (init: KeyboardEventInit) => paneStep(new KeyboardEvent('keydown', init));
+
+  it('moves forward on F6 and back on Shift+F6', () => {
+    expect(step({ key: 'F6', code: 'F6' })).toBe(1);
+    expect(step({ key: 'F6', code: 'F6', shiftKey: true })).toBe(-1);
+  });
+
+  it('knows F6 by its code when WebKitGTK sends no key name', () => {
+    expect(step({ key: 'Unidentified', code: 'F6', shiftKey: true })).toBe(-1);
+  });
+
+  it('leaves other keys and modified F6 alone', () => {
+    expect(step({ key: 'F5', code: 'F5' })).toBe(0);
+    expect(step({ key: 'Tab', code: 'Tab' })).toBe(0);
+    expect(step({ key: 'F6', code: 'F6', ctrlKey: true })).toBe(0);
+    expect(step({ key: 'F6', code: 'F6', altKey: true })).toBe(0);
+    expect(step({ key: 'F6', code: 'F6', metaKey: true })).toBe(0);
   });
 });

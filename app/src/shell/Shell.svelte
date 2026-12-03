@@ -11,6 +11,7 @@
   import Sidebar from './Sidebar.svelte';
   import ToolHost from './ToolHost.svelte';
   import { isPaletteShortcut } from './keys';
+  import { cyclePanes } from './panes';
 
   let { catalog, elevated = false }: { catalog: Catalog; elevated?: boolean } = $props();
 
@@ -33,6 +34,9 @@
   // Native copies of tool output go through Rust (see lib/copy.ts).
   onMount(() => routeOutputCopies());
 
+  // F6 and Shift+F6 move between the panes marked data-pane (panes.ts).
+  onMount(() => cyclePanes());
+
   function onKeydown(event: KeyboardEvent) {
     if (isPaletteShortcut(event)) {
       event.preventDefault();
@@ -54,7 +58,7 @@
 
 <div class="flex min-h-0 flex-1">
   <Sidebar {catalog} onOpenPalette={() => (paletteOpen = true)} />
-  <main class="flex-1 overflow-auto bg-canvas">
+  <main class="flex-1 overflow-auto bg-canvas" data-pane>
     {#if route.kind === 'tool'}
       {#if tool}
         <ToolHost meta={tool} />
