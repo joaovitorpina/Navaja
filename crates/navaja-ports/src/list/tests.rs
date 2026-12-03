@@ -159,6 +159,20 @@ fn a_row_on_a_dev_port_is_flagged_and_one_off_the_list_is_not() {
 }
 
 #[test]
+fn macos_airplay_receiver_on_port_5000_is_not_flagged() {
+    // ControlCenter runs AirPlay Receiver on 5000 (macOS 12 and later); a
+    // Flask app on 5000 elsewhere is still a dev server.
+    let mut p = platform(vec![tcp(V4_ANY, 5000, 700), tcp(V4_LO, 5000, 5000)]);
+    p.processes.push(info(700, "ControlCenter"));
+    let rows = list(&p, &tcp_only()).expect("lists");
+    let flags: Vec<_> = rows
+        .iter()
+        .map(|r| (r.pid.value().copied(), r.dev))
+        .collect();
+    assert_eq!(flags, [(Some(700), false), (Some(5000), true)]);
+}
+
+#[test]
 fn the_dev_port_list_is_sorted_and_tcp_only() {
     assert!(DEV_PORTS.is_sorted_by(|a, b| a < b));
     for &port in DEV_PORTS {

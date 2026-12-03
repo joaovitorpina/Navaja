@@ -164,13 +164,24 @@ fn plans_name_each_respawner_s4_3_captured_and_never_target_an_ancestor() {
                 .find(|(n, _)| n.starts_with(&format!("{os}-")) && n.ends_with(&suffix))
                 .unwrap_or_else(|| panic!("no {os} fixture for {row}"));
             let plan = plan_kill(facts, &viewer(name));
-            assert!(!plan.is_refused(), "{name}: {:?}", plan.refusals);
             let found: Vec<_> = plan
                 .supervisors
                 .iter()
                 .map(|s| (s.kind, s.pid, s.holds))
                 .collect();
             assert_eq!(found, [(kind, supervisor, holds)], "{name}");
+            // pm2's cluster daemon runs every pm2 app: refused, for pm2 stop.
+            if row == "pm2-cluster" {
+                assert_eq!(
+                    plan.refusals,
+                    [Refusal::Pm2Daemon { pid: supervisor }],
+                    "{name}"
+                );
+                assert!(plan.targets.is_empty(), "{name}");
+                checked += 1;
+                continue;
+            }
+            assert!(!plan.is_refused(), "{name}: {:?}", plan.refusals);
             // R is the explanation's holder, and nothing above it is planned.
             let holder = explain(facts).holder.unwrap().pid;
             let root = plan.root.unwrap();

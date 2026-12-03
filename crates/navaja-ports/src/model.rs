@@ -395,7 +395,8 @@ pub struct PortRow {
     /// describe the later process.
     pub pid_reused: Field<bool>,
     /// A TCP port that dev servers use by default
-    /// ([`crate::list::DEV_PORTS`]), highlighted in the list.
+    /// ([`crate::list::DEV_PORTS`]), highlighted in the list, unless a known
+    /// system service holds it ([`crate::list::NOT_DEV_SERVERS`]).
     pub dev: bool,
 }
 

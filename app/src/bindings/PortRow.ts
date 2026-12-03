@@ -47,6 +47,7 @@ user: Field<string>,
 pidReused: Field<boolean>, 
 /**
  * A TCP port that dev servers use by default
- * ([`crate::list::DEV_PORTS`]), highlighted in the list.
+ * ([`crate::list::DEV_PORTS`]), highlighted in the list, unless a known
+ * system service holds it ([`crate::list::NOT_DEV_SERVERS`]).
  */
 dev: boolean, };

@@ -71,6 +71,9 @@ pub fn why_text(explanation: &Explanation, prefix: &str) -> String {
             UnitScope::System => format!("systemctl stop {}", unit.name),
             UnitScope::User => format!("systemctl --user stop {}", unit.name),
         },
+        Fix::StopPm2App => {
+            "pm2 stop <app> (pm2 ls lists the apps; killing pm2's daemon stops them all)".to_owned()
+        }
         Fix::Unavailable { reason } => format!("not possible from here ({})", reason_text(*reason)),
     };
     let _ = write!(out, "\nTo free it:  {fix}\n");

@@ -691,6 +691,39 @@ fn a_descendant_that_holds_the_port_too_is_marked_and_others_are_outside() {
     );
 }
 
+#[test]
+fn pm2s_daemon_holding_the_port_is_refused_and_named_as_the_supervisor() {
+    // pm2 in cluster mode: the daemon (300) holds the socket and runs every
+    // pm2 app (400 is one), so the plan refuses it, even when it heads the
+    // unit `pm2 startup` made, and names it for "pm2 stop".
+    let mut f = facts(
+        vec![socket(300)],
+        vec![
+            row(1, None, 9000, "/sbin/init"),
+            row(300, Some(1), 600, "/usr/bin/node"),
+            row(400, Some(300), 60, "/usr/bin/node"),
+        ],
+        vec![info(
+            300,
+            "node",
+            &["PM2 v7.1.2: God Daemon (/home/dev/.pm2)"],
+        )],
+    );
+    f.findings.push(unit(300, true));
+    let plan = plan_kill(&f, &NAVAJA);
+    assert_eq!(plan.refusals, [Refusal::Pm2Daemon { pid: 300 }]);
+    assert!(plan.targets.is_empty());
+    assert_eq!(
+        plan.supervisors,
+        [Supervisor {
+            pid: 300,
+            name: Field::Value("node".into()),
+            kind: SupervisorKind::Pm2,
+            holds: true,
+        }]
+    );
+}
+
 fn kind(args: &[&str]) -> Option<SupervisorKind> {
     let program = args[0];
     supervisor_kind(&info(1, "x", args), Some(program))

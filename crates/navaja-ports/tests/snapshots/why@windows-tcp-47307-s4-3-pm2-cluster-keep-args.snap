@@ -7,4 +7,4 @@ Port 47307 (TCP) is held by node.exe (PID 8980), running 4s
   launched by   unavailable (parent PID 2288 has exited)
   command       C:\hostedtoolcache\windows\node\24.22.3\x64\node.exe C:\s4-3\npm\node_modules\pm2\lib\Daemon.js
 
-To free it:  pd kill 47307
+To free it:  pm2 stop <app> (pm2 ls lists the apps; killing pm2's daemon stops them all)
