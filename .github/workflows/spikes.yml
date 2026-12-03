@@ -760,3 +760,65 @@ jobs:
               [ ! -f "$OUT/$phase-findings.md" ] || cat "$OUT/$phase-findings.md"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # S4.1: for each field the Platform trait returns (socket owner, image
+  # path, parent, start time, command line, working directory, user) and each
+  # class of listener, does Navaja get a value or exactly one classified
+  # reason? The probe is an #[ignore]d test,
+  # crates/navaja-ports/tests/s4_1_probe.rs, that asks with the OS calls the
+  # platform modules plan to use (docs/architecture.md §7). Linux and macOS
+  # (scripts/spikes/s4-1.sh): Python listeners as the runner user, as root
+  # and as a second local user, probed as the runner user and as root.
+  # Windows (scripts/spikes/s4-1.ps1, s4-1-listener.ps1): PowerShell
+  # listeners as the runner's account (elevated), a new standard
+  # user, SYSTEM (a scheduled task) and 32-bit (WOW64), plus a protected
+  # process that already listens, probed as the runner's account and as the
+  # standard user. The tables go to the run summary and the JSON to an
+  # artifact. The same-user rows with UAC on need a person on Windows 11
+  # (scripts/spikes/s4-1-person.ps1; docs/spikes.md, S4.1). A cell that fails
+  # is a result, not a failed job: the job fails only when a probe run writes
+  # nothing.
+  # Lifetime: deleted once S4.1 is recorded in docs/spikes.md with the
+  # Windows 11 rows from a person's run (issue #76), together with
+  # scripts/spikes/s4-1.sh, s4-1.ps1, s4-1-listener.ps1 and s4-1-person.ps1,
+  # the probe and its dev-dependencies in crates/navaja-ports/Cargo.toml.
+  s4-1:
+    name: S4.1 port field access matrix (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      # As s2-2: restores ci.yml's cache and never saves.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: ${{ matrix.os }}${{ runner.os == 'macOS' && '-macos14' || '' }}
+          save-if: false
+
+      - name: Probe each listener class (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/spikes/s4-1.sh
+
+      - name: Probe each listener class (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/spikes/s4-1.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-1-${{ matrix.os }}
+          path: ${{ runner.temp }}/s4-1
+          retention-days: 14
+          if-no-files-found: error
