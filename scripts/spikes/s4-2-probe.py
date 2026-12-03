@@ -15,14 +15,22 @@ xinpcb_n), all under #ifdef PRIVATE, so no SDK header has them:
 - each socket is a run of items, each starting with a u32 length and a u32
   kind, each padded to 8 bytes: xinpcb_n (XSO_INPCB), xsocket_n
   (XSO_SOCKET), two xsockbuf_n, xsockstat_n, and xtcpcb_n for TCP;
-- xinpcb_n: inp_fport at 16, inp_lport at 18 (network order), inp_vflag at
-  48, the local address union at 68 (an IPv4 address in its last 4 bytes);
-- xsocket_n: so_type at 16, so_options at 20, xso_protocol at 40,
-  xso_family at 44, so_uid at 68, so_last_pid at 72, so_e_pid at 76.
+- both structures are under #pragma pack(4), so a u64 after a u32 isn't
+  padded to 8 (the first run on macos-26 assumed natural alignment and read
+  so_last_pid as so_uid);
+- xinpcb_n: inp_fport at 16, inp_lport at 18 (network order), inp_ppcb at
+  20, inp_vflag at 44, the local address union at 64 (an IPv4 address in its
+  last 4 bytes);
+- xsocket_n: so_type at 16, so_options at 20, so_pcb at 28, xso_protocol at
+  36, xso_family at 40, so_uid at 64, so_last_pid at 68, so_e_pid at 72.
+  macOS 26's xsocket_n is 104 bytes, not the 80 of older xnu: fields follow
+  so_e_pid (in netstat -anv's order, gencnt, flags, flags1, usecnt, rtncnt,
+  filters), and the probe reads none of them.
 
 The probe checks what it can: every item's length and kind, that each
 xsocket_n follows an xinpcb_n, and the address and protocol of each socket
-it reports. A layout it doesn't recognise is exit 2, with a hex dump.
+it reports: the socket type, protocol and address family must be TCP's or
+UDP's. A layout it doesn't recognise is exit 2, with a hex dump.
 
 Usage: s4-2-probe.py --ports 47201,47202 --json OUT.json [--dump-dir DIR]
 With --dump-dir it writes the records of the matched sockets as a UTF-8 hex
@@ -49,8 +57,8 @@ SO_ACCEPTCONN = 0x0002
 # Byte ranges zeroed in the dump: kernel handles (VM_KERNEL_ADDRPERM'd
 # pointers). Offsets within the item.
 REDACT = {
-    XSO_INPCB: [(8, 16), (24, 32)],  # xi_inpp, inp_ppcb
-    XSO_SOCKET: [(8, 16), (32, 40)],  # xso_so, so_pcb
+    XSO_INPCB: [(8, 16), (20, 28)],  # xi_inpp, inp_ppcb
+    XSO_SOCKET: [(8, 16), (28, 36)],  # xso_so, so_pcb
 }
 
 
@@ -115,17 +123,23 @@ def decode(raw, record, proto):
         raise LayoutError("a record without xinpcb_n or xsocket_n")
     io, ilen = inp
     so_off, slen = so
-    if ilen < 84 or slen < 80:
+    if ilen < 80 or slen < 76:
         raise LayoutError(f"xinpcb_n {ilen} or xsocket_n {slen} bytes, too short")
     lport = struct.unpack_from(">H", raw, io + 18)[0]
-    vflag = raw[io + 48]
+    vflag = raw[io + 44]
     if vflag & INP_IPV4:
-        laddr = ".".join(str(b) for b in raw[io + 80 : io + 84])
+        laddr = ".".join(str(b) for b in raw[io + 76 : io + 80])
     else:
-        laddr = raw[io + 68 : io + 84].hex()
+        laddr = raw[io + 64 : io + 80].hex()
     so_type, so_options = struct.unpack_from("<hxxI", raw, so_off + 16)
-    protocol, family = struct.unpack_from("<ii", raw, so_off + 40)
-    uid, last_pid, e_pid = struct.unpack_from("<Iii", raw, so_off + 68)
+    protocol, family = struct.unpack_from("<ii", raw, so_off + 36)
+    uid, last_pid, e_pid = struct.unpack_from("<Iii", raw, so_off + 64)
+    want = {"tcp": (1, 6), "udp": (2, 17)}[proto]  # SOCK_STREAM/DGRAM, IPPROTO_*
+    if (so_type, protocol) != want or family not in (2, 30):  # AF_INET, AF_INET6
+        raise LayoutError(
+            f"socket on port {lport}: type {so_type}, protocol {protocol}, "
+            f"family {family}; expected {want} and AF_INET or AF_INET6"
+        )
     return {
         "proto": proto,
         "port": lport,
