@@ -31,7 +31,7 @@ Navaja runs as a single instance: quit any other Navaja first, an installed one 
 [Roadmap §2](docs/roadmap.md#2-verification) has the **definition of done** and the **local commands**, the same checks CI runs. Run the ones your change touches. Some need tools that are not part of the toolchain: [cargo-nextest](https://nexte.st), [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and [gitleaks](https://github.com/gitleaks/gitleaks).
 
 - **Formatting:** `cargo fmt --all` for Rust, plus `rustfmt --edition 2024 tools/*/mod.rs`, which `cargo fmt` skips. `pnpm format` runs Prettier over the front end and the tools' views.
-- **Every visible string** goes through `t()`.
+- **Every visible string** goes through `t()`, except tool output values built in Rust, which are English data ([roadmap §2](docs/roadmap.md#2-verification)).
 - **A change a person can see** gets an end-to-end spec that ends on a screenshot of the done state. Look at the screenshot before calling the change done ("Checked by looking" in roadmap §2).
 - **Generated files** come from their command, never from a hand edit, and are committed with the change:
   - `cargo xtask bindings`: the TypeScript bindings in `app/src/bindings/`;
