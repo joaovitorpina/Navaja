@@ -691,4 +691,26 @@ Not a spike: one of M2a's exit criteria (roadmap M2a, Exit), checked the same wa
   - **Raw output:** the records of the spike's own sockets, with the kernel handles zeroed, as UTF-8 hex dumps in `crates/navaja-ports/tests/fixtures/s4-2/`, for #82's parser tests.
 - **PASS if:** the probe, without root, reads the right PID (`sudo lsof`'s) for a TCP and a UDP root listener, on arm64 and on Intel.
 - **FAIL then:** uid only, plus a copyable `sudo lsof`, recorded in an ADR (Rules).
-- **Result:** not run yet.
+- **Result:** arm64 PASS (2026-12-03); the Intel half waits on a person's run (issue #80 stays open for it). The run of record is [47052788844](https://github.com/joaovitorpina/Navaja/actions/runs/47052788844), on `6be28ec`. As the runner user, the probe read `sudo lsof`'s PID for the TCP and the UDP root listener, and for both controls; as root it read the same.
+- **Numbers and evidence:** the probe's JSON (as the user and as root), the hex dumps of the spike's own records with the kernel handles zeroed, the `netstat -anv` lines and the runner's details are in `crates/navaja-ports/tests/fixtures/s4-2/` (copied from the job log). Runner: macos-26, image 20261123.0526.1, macOS 26.7.2 (25G332), arm64 (Apple M1, virtual), not under Rosetta, SIP disabled.
+
+  | macos-26 (arm64), macOS 26.7.2 | `sudo lsof` PID | Probe as the runner user: `so_last_pid` | `so_e_pid` | `so_uid` |
+  |---|---|---|---|---|
+  | TCP 127.0.0.1:47202, root | 1471 | 1471 (right) | 0 | 0 |
+  | UDP 127.0.0.1:47204, root | 1470 | 1470 (right) | 0 | 0 |
+  | TCP 127.0.0.1:47201, runner user (control) | 1462 | 1462 (right) | 0 | 501 |
+  | UDP 127.0.0.1:47203, runner user (control) | 1464 | 1464 (right) | 0 | 501 |
+  | Intel Mac, macOS 14 or later | waits on a person (#80) | | | |
+
+  - **Without root:** `netstat -anv` as the runner user names the same PIDs (`Python:1471` and so on), so the list is open to every user, as the xnu source suggests; the PIDs aren't hidden from a process without root.
+  - **`so_e_pid`** is 0 for every listener: it is set only for a socket delegated to another process. `so_last_pid` is the PID `lsof` and `netstat` give.
+  - **The layout:** both structures are under `#pragma pack(4)`, so a u64 after a u32 isn't padded (the first run read `so_last_pid` as `so_uid` before this was fixed). On macOS 26 `xinpcb_n` and `xsocket_n` are 104 bytes each, not the 80-byte `xsocket_n` of older xnu: six fields follow `so_e_pid` (gencnt, flags, flags1, usecnt, rtncnt, filters, as `netstat -anv` prints them). The offsets the probe reads didn't move. Some TCP records, likely TIME_WAIT ones, carry a mostly empty `xsocket_n`, so only the spike's own records are checked.
+  - **SIP** is disabled on the runner. The Intel run, on a Mac with SIP on, also covers that.
+- **Decision:** the arm64 half is recorded; #82 can plan on `pcblist_n`, and the Intel row confirms it or sends macOS to the fallback (an ADR then).
+  - **#82:** read `so_last_pid` as the owner; walk each list by item length and kind rather than a fixed record size, since `xsocket_n` grew between releases; and treat a socket whose `so_e_pid` isn't 0 as delegated. `so_last_pid` is the last process to use the socket, so a socket shared after a fork names one of its holders; where libproc can confirm it (the same user's processes) it should, as roadmap's risk table plans for undocumented interfaces.
+  - **The Intel half, my pick for the maintainer's review:** a person's run on an Intel Mac, as roadmap §1 says, and no one-off job on a hosted Intel runner, which would go against that rule. #80's open question asked this.
+  - **The person's steps**, on an Intel Mac with macOS 14 or later, as an administrator, with the Xcode Command Line Tools (`xcode-select --install`, for `git` and `python3`):
+    1. `git clone https://github.com/joaovitorpina/Navaja.git` and `cd Navaja`.
+    2. `bash scripts/spikes/s4-2.sh`. It asks for the account's password once (sudo), runs for under a minute, and ends with a PASS or FAIL line. It writes the `darwin-x86_64-*` files (the probe's JSON, hex dumps, netstat lines, `os.txt` and the table) to `crates/navaja-ports/tests/fixtures/s4-2/`; `os.txt` must say `uname -m: x86_64` and `Rosetta: 0`.
+    3. Commit those files, or attach them to issue #80.
+  - **The job's lifetime:** `spikes.yml`'s `s4-2` job is deleted once S4.2 is recorded here with the Intel row from a person's run (issue #80), together with `scripts/spikes/s4-2.sh` and `s4-2-probe.py`.
