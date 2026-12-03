@@ -29,8 +29,9 @@ xinpcb_n), all under #ifdef PRIVATE, so no SDK header has them:
 
 The probe checks what it can: every item's length and kind, that each
 xsocket_n follows an xinpcb_n, and the address and protocol of each socket
-it reports: the socket type, protocol and address family must be TCP's or
-UDP's. A layout it doesn't recognise is exit 2, with a hex dump.
+it reports: each of the spike's sockets must have TCP's or UDP's type and
+protocol, AF_INET and 127.0.0.1. A layout it doesn't recognise is exit 2,
+with a hex dump.
 
 Usage: s4-2-probe.py --ports 47201,47202 --json OUT.json [--dump-dir DIR]
 With --dump-dir it writes the records of the matched sockets as a UTF-8 hex
@@ -134,12 +135,6 @@ def decode(raw, record, proto):
     so_type, so_options = struct.unpack_from("<hxxI", raw, so_off + 16)
     protocol, family = struct.unpack_from("<ii", raw, so_off + 36)
     uid, last_pid, e_pid = struct.unpack_from("<Iii", raw, so_off + 64)
-    want = {"tcp": (1, 6), "udp": (2, 17)}[proto]  # SOCK_STREAM/DGRAM, IPPROTO_*
-    if (so_type, protocol) != want or family not in (2, 30):  # AF_INET, AF_INET6
-        raise LayoutError(
-            f"socket on port {lport}: type {so_type}, protocol {protocol}, "
-            f"family {family}; expected {want} and AF_INET or AF_INET6"
-        )
     return {
         "proto": proto,
         "port": lport,
@@ -154,6 +149,21 @@ def decode(raw, record, proto):
         "so_e_pid": e_pid,
         "item_lengths": {f"{k:#x}": n for _, n, k in record},
     }
+
+
+def check(sock):
+    """The spike's own sockets are live and on 127.0.0.1, so their type,
+    protocol, family and address show whether the offsets are right. Other
+    records can hold no socket (TIME_WAIT keeps a pcb whose xsocket_n is
+    mostly zero), so they aren't checked."""
+    want = {"tcp": (1, 6), "udp": (2, 17)}[sock["proto"]]  # SOCK_*, IPPROTO_*
+    got = (sock["so_type"], sock["xso_protocol"])
+    if got != want or sock["xso_family"] != 2 or sock["local_address"] != "127.0.0.1":
+        raise LayoutError(
+            f"{sock['proto']} socket on port {sock['port']}: type and protocol {got}, "
+            f"family {sock['xso_family']}, address {sock['local_address']}; expected "
+            f"{want}, AF_INET and 127.0.0.1"
+        )
 
 
 def hexdump(raw, header_len, records, title):
@@ -216,6 +226,7 @@ def main():
             for record in records:
                 sock = decode(raw, record, proto)
                 if sock["port"] in ports:
+                    check(sock)
                     out["sockets"].append(sock)
                     mine.append(record)
         except LayoutError as e:
