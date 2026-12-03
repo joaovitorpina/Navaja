@@ -37,9 +37,11 @@ impl Vector {
 // Each file holds exactly the vector's bytes, written with Python:
 //   open(file, "wb").write((text * repeat).encode("utf-8"))
 // Recorded on Dec 3, 2026:
-// - Windows (GitHub Actions windows-latest, certutil -hashfile): all four.
-// - Linux (GNU coreutils 9 sha256sum, Perl shasum 6): SHA-1, SHA-256 and
-//   SHA-512. shasum has no MD5 and sha256sum only SHA-256.
+// - Windows Server 2025 (GitHub Actions windows-2025): certutil -hashfile,
+//   all four. certutil refuses an empty file (0x800703ee, ERROR_FILE_INVALID),
+//   so the empty string's MD5 comes from md5sum instead.
+// - Ubuntu 24.04: sha256sum and md5sum (GNU coreutils), shasum -a (Perl).
+//   shasum has no MD5 and sha256sum only SHA-256.
 // The command that produced each digest is written beside it; where several
 // commands printed the same digest, all are listed.
 const VECTORS: &[Vector] = &[
@@ -48,13 +50,13 @@ const VECTORS: &[Vector] = &[
         file: "empty.txt",
         text: "",
         repeat: 1,
-        // certutil -hashfile empty.txt MD5
+        // md5sum empty.txt (certutil refuses an empty file)
         md5: "d41d8cd98f00b204e9800998ecf8427e",
-        // certutil -hashfile empty.txt SHA1; shasum -a 1 empty.txt
+        // shasum -a 1 empty.txt
         sha1: "da39a3ee5e6b4b0d3255bfef95601890afd80709",
-        // certutil -hashfile empty.txt SHA256; sha256sum empty.txt; shasum -a 256 empty.txt
+        // sha256sum empty.txt; shasum -a 256 empty.txt
         sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        // certutil -hashfile empty.txt SHA512; shasum -a 512 empty.txt
+        // shasum -a 512 empty.txt
         sha512: "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce\
                  47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
     },
@@ -235,45 +237,4 @@ proptest! {
             prop_assert_eq!(&tool[index].value, &expected[index]);
         }
     }
-}
-
-// TEMPORARY, removed before merge: records certutil's output on the Windows
-// CI runner. It always fails, so the log shows what certutil printed.
-#[cfg(windows)]
-#[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "temporary: records certutil output"
-)]
-fn temporary_record_certutil() {
-    let dir = std::env::temp_dir().join("navaja-hash-vectors");
-    std::fs::create_dir_all(&dir).unwrap();
-    let mut log = String::new();
-    let mut mismatches = 0;
-    for vector in VECTORS {
-        let path = dir.join(vector.file);
-        std::fs::write(&path, vector.input().as_bytes()).unwrap();
-        for (algorithm, expected) in ["MD5", "SHA1", "SHA256", "SHA512"]
-            .into_iter()
-            .zip(vector.digests())
-        {
-            let out = std::process::Command::new("certutil")
-                .arg("-hashfile")
-                .arg(&path)
-                .arg(algorithm)
-                .output()
-                .unwrap();
-            let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-            let printed = stdout.lines().nth(1).unwrap_or("").trim().to_owned();
-            let same = printed == expected;
-            if !same {
-                mismatches += 1;
-            }
-            log.push_str(&format!(
-                "== certutil -hashfile {} {algorithm} (same: {same})\n{stdout}\n",
-                vector.file
-            ));
-        }
-    }
-    panic!("CERTUTIL_RECORD mismatches={mismatches}\n{log}");
 }
