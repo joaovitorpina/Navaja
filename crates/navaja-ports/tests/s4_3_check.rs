@@ -11,9 +11,10 @@
 //! - `S4_3_ROWS`: a tab-separated file, one row per server: label, the
 //!   fixture's path, the server's PID (it writes its own), the supervisor's
 //!   PID (`-` for none), which of the two should be the holder (`server` or
-//!   `supervisor`), the expected fix (`kill` or `stop_unit`), the systemd
-//!   unit the fix should stop (`-` for none), the PIDs the OS's own tool lists on the
-//!   port (comma-separated, `-` when it listed none), and a note.
+//!   `supervisor`), the expected fix (`kill`, `stop_unit` or
+//!   `stop_pm2_app`), the systemd unit the fix should stop (`-` for none),
+//!   the PIDs the OS's own tool lists on the port (comma-separated, `-` when
+//!   it listed none), and a note.
 //! - `S4_3_OUT`: the JSON file to write; a Markdown table goes beside it
 //!   (`.md`), and the why text of every row beside that (`-why.txt`).
 //!
@@ -85,6 +86,7 @@ fn fix_name(fix: &Fix) -> String {
         Fix::Kill => "kill".into(),
         Fix::KillElevated { reason } => format!("kill_elevated ({reason:?})"),
         Fix::StopUnit { .. } => "stop_unit".into(),
+        Fix::StopPm2App => "stop_pm2_app".into(),
         Fix::Unavailable { reason } => format!("unavailable ({reason:?})"),
     }
 }

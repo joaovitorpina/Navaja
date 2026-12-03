@@ -175,6 +175,10 @@ pub enum Refusal {
     /// The holder heads a systemd unit, which would start it again: stop
     /// the unit instead (#91's copyable command, ADR 0007).
     SystemdUnit { pid: u32, unit: Unit },
+    /// The holder is pm2's daemon (cluster mode), which runs every pm2 app:
+    /// killing it stops them all, so stop the one app with `pm2 stop <app>`
+    /// instead.
+    Pm2Daemon { pid: u32 },
 }
 
 /// A process left out of the plan, and why its edge doesn't count.
@@ -196,9 +200,9 @@ pub struct Supervisor {
     pub pid: u32,
     pub name: Field<String>,
     pub kind: SupervisorKind,
-    /// The supervisor is R: it holds the socket itself (uvicorn's reloader,
-    /// pm2's daemon in cluster mode), so the plan kills it and everything it
-    /// runs; for pm2 that is every app it manages, each listed as a target.
+    /// The supervisor is R: it holds the socket itself. uvicorn's reloader
+    /// is killed with its worker; pm2's daemon in cluster mode refuses the
+    /// plan ([`Refusal::Pm2Daemon`]), since it runs every pm2 app.
     pub holds: bool,
 }
 
@@ -417,7 +421,7 @@ pub fn plan_kill(facts: &Facts, navaja: &NavajaProcess) -> KillPlan {
 
 /// The refusals only a root (R or an heir) can get: another user's process,
 /// by the uid of the sockets `holder` (the socket's PID) owns, and a holder
-/// that heads a systemd unit.
+/// that heads a systemd unit or is pm2's daemon.
 fn root_refusal(
     facts: &Facts,
     fix: &Fix,
@@ -446,6 +450,7 @@ fn root_refusal(
             pid: root,
             unit: unit.clone(),
         }),
+        Fix::StopPm2App if !reused => Some(Refusal::Pm2Daemon { pid: root }),
         _ => None,
     }
 }

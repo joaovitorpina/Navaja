@@ -14,6 +14,7 @@ pub mod mask;
 use serde::{Deserialize, Serialize};
 
 use crate::gather::walk;
+use crate::kill::{SupervisorKind, supervisor_kind};
 use crate::model::{
     ChainEnd, Facts, Field, Finding, ProcessInfo, Proto, Reason, Socket, UnitScope,
 };
@@ -117,6 +118,9 @@ pub enum Fix {
     KillElevated { reason: Reason },
     /// Stop the systemd unit instead, which would otherwise start it again.
     StopUnit { unit: Unit },
+    /// pm2's daemon holds the socket (cluster mode): stop the app with
+    /// `pm2 stop <app>`, since killing the daemon stops every app it runs.
+    StopPm2App,
     /// Navaja can't suggest one: the kernel or a protected process holds it,
     /// or the PID was reused (`Exited`).
     Unavailable { reason: Reason },
@@ -308,11 +312,23 @@ fn fix_for(facts: &Facts, holder: &Holder) -> Fix {
         Field::Value(pid) if SYSTEM_PIDS.contains(&pid) => Fix::Unavailable {
             reason: Reason::Protected,
         },
+        Field::Value(pid) if is_pm2_daemon(facts, pid) => Fix::StopPm2App,
         Field::Value(pid) => match &holder.unit {
             Some(unit) if heads_unit(facts, pid, unit) => Fix::StopUnit { unit: unit.clone() },
             _ => Fix::Kill,
         },
     }
+}
+
+/// Whether `pid` is pm2's daemon, by its command line (spike S4.3a). It
+/// runs every pm2 app, so it gets [`Fix::StopPm2App`] even when it heads a
+/// unit (`pm2 startup`): stopping the unit stops every app too.
+fn is_pm2_daemon(facts: &Facts, pid: u32) -> bool {
+    let Some(info) = facts.processes.iter().find(|p| p.pid == pid) else {
+        return false;
+    };
+    let image = facts.table.get(pid).and_then(|r| r.image.value());
+    supervisor_kind(info, image.map(String::as_str)) == Some(SupervisorKind::Pm2)
 }
 
 /// The unit a process runs in, from its [`Finding::SystemdUnit`], and

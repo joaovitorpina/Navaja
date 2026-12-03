@@ -148,7 +148,9 @@ function Row([string] $label, [int] $port, [int] $server, $supervisor, [string] 
     return
   }
   $fixture = "$captured/windows-tcp-$port-s4-3-$label-keep-args.json"
-  $line = @($label, $fixture, $server, $sup, $holder, 'kill', '-', $(if ($held) { $held } else { '-' }), $note) -join "`t"
+  # pm2's cluster daemon runs every pm2 app: its fix is pm2 stop, not a kill.
+  $fix = if ($label -eq 'pm2-cluster') { 'stop_pm2_app' } else { 'kill' }
+  $line = @($label, $fixture, $server, $sup, $holder, $fix, '-', $(if ($held) { $held } else { '-' }), $note) -join "`t"
   [IO.File]::AppendAllText($rows, "$line`n", $utf8)
 }
 

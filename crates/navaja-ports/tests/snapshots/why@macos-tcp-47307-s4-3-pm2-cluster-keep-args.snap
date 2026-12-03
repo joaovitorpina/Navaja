@@ -7,4 +7,4 @@ Port 47307 (TCP) is held by node (PID 4339), running 1s
   launched by   launchd > node
   command       "PM2 v7.1.2: God Daemon (/tmp/s4-3/pm2)" ""
 
-To free it:  pd kill 47307
+To free it:  pm2 stop <app> (pm2 ls lists the apps; killing pm2's daemon stops them all)
