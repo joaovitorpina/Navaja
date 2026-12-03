@@ -219,7 +219,7 @@ if ($haveDotnet) {
   $p = StartRow 'dotnet-watch' 'dotnet' @('watch', 'run', '--non-interactive') "$work\dotnet"
   if (WaitReady 47303 "$work\pid\dotnet-watch") {
     $server = [int] (Get-Content "$work\pid\dotnet-watch")
-    $watch = AncestorMatching $server 'dotnet-watch'
+    $watch = AncestorMatching $server 'dotnet-watch\.dll'
     Row 'dotnet-watch' 47303 $server $watch 'server' "dotnet sdk $(dotnet --version)"
     KillRow 'dotnet-watch' 47303 $watch $PID
   } else { NotReady 'dotnet-watch' }

@@ -274,7 +274,7 @@ if [ "$HAVE_DOTNET" = 1 ]; then
   sup=$!
   if wait_ready tcp 47303 "$WORK/pid/dotnet-watch"; then
     server=$(cat "$WORK/pid/dotnet-watch")
-    watch=$(ancestor_matching "$server" 'dotnet-watch' || echo 0) # 0: not found, so the row fails
+    watch=$(ancestor_matching "$server" 'dotnet-watch\.dll' || echo 0) # 0: not found, so the row fails
     row dotnet-watch tcp 47303 "$server" "$watch" server kill - "dotnet sdk $(dotnet --version)"
     kill_row dotnet-watch tcp 47303 "$watch" $$ kill
   else not_ready dotnet-watch; fi
