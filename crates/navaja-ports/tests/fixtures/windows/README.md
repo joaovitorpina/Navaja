@@ -4,7 +4,7 @@ One `peb-<build>.json` per Windows build tested (roadmap §3, "locale and versio
 
 Arguments after the program are redacted: each UTF-16 unit that isn't a space, tab, quote or backslash is `x`, in the recorded bytes and in `commandLine`, so lengths and the layout stay as read. The working directory is `%SystemRoot%\System32\drivers\etc`, which holds nothing of the machine's user.
 
-- `peb-windows-2025.json`: the windows-2025 GitHub runner, from CI.
+- `peb-windows-2025.json`: the windows-2025 GitHub runner (image windows-2025-vs2026 20261123.321.1, Windows Server 2025 build 26100.33828), captured in CI on 2026-12-03.
 
 ## Adding a build (Windows 11, for example)
 

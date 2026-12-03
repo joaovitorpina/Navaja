@@ -604,7 +604,7 @@ fn every_version_fixture_replays_through_the_peb_layout() {
             assert!(
                 args[1..]
                     .iter()
-                    .all(|a| a.chars().all(|c| c == 'x' || c == '"' || c == '\\')),
+                    .all(|a| a.chars().all(|c| matches!(c, 'x' | '"' | '\\' | ' ' | '\t'))),
                 "{at}: {args:?}"
             );
         }
