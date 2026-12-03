@@ -219,19 +219,22 @@
       "kind": "systemd_unit",
       "pid": 2211,
       "unit": "app.service",
-      "scope": "system"
+      "scope": "system",
+      "heads": false
     },
     {
       "kind": "systemd_unit",
       "pid": 2200,
       "unit": "app.service",
-      "scope": "system"
+      "scope": "system",
+      "heads": true
     },
     {
       "kind": "systemd_unit",
       "pid": 2212,
       "unit": "app.service",
-      "scope": "system"
+      "scope": "system",
+      "heads": false
     }
   ]
 }

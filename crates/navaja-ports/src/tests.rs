@@ -185,6 +185,7 @@ fn sample_facts() -> Facts {
             pid: 18244,
             unit: "example.service".into(),
             scope: UnitScope::User,
+            heads: true,
         }],
     }
 }
@@ -201,7 +202,8 @@ fn facts_round_trip() {
             "kind": "systemd_unit",
             "pid": 18244,
             "unit": "example.service",
-            "scope": "user"
+            "scope": "user",
+            "heads": true
         })
     );
     assert_eq!(back::<Facts>(json), facts);

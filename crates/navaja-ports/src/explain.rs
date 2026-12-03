@@ -254,6 +254,7 @@ fn attributed_holder(facts: &Facts, pid: u32) -> Holder {
                 pid: unit_pid,
                 unit,
                 scope,
+                ..
             } if *unit_pid == p => Some(Unit {
                 name: unit.clone(),
                 scope: *scope,
@@ -314,33 +315,37 @@ fn fix_for(facts: &Facts, holder: &Holder) -> Fix {
     }
 }
 
-/// The unit a process runs in, from its [`Finding::SystemdUnit`].
-fn unit_of(facts: &Facts, pid: u32) -> Option<(&str, UnitScope)> {
+/// The unit a process runs in, from its [`Finding::SystemdUnit`], and
+/// whether the platform found that it heads it.
+fn unit_of(facts: &Facts, pid: u32) -> Option<(&str, UnitScope, bool)> {
     facts.findings.iter().find_map(|f| match f {
         Finding::SystemdUnit {
             pid: unit_pid,
             unit,
             scope,
-        } if *unit_pid == pid => Some((unit.as_str(), *scope)),
+            heads,
+        } if *unit_pid == pid => Some((unit.as_str(), *scope, *heads)),
         Finding::SystemdUnit { .. } => None,
     })
 }
 
-/// Whether `pid` heads `unit`: it runs in the unit itself, and its parent
-/// (along [`walk`]) doesn't, so it is the process the unit started, which
-/// systemd starts again. A holder deeper in a unit, such as a server a
-/// terminal or a CI runner's agent started, is killed instead: stopping the
-/// unit would stop everything else in it (spike S4.3a, ADR 0007). A chain
-/// that ends at the holder counts as heading it.
+/// Whether `pid` heads `unit`, so the unit is the fix: no other process in
+/// the unit started before it (the platform's `heads`), and its parent
+/// (along [`walk`]) doesn't run in the unit, or the chain ends at it. It is
+/// then the process the unit started, which systemd starts again. A holder
+/// deeper in a unit, such as a server a terminal or a CI runner's agent
+/// started, or a daemon such a process left behind, is killed instead:
+/// stopping the unit would stop everything else in it (spike S4.3a,
+/// ADR 0007).
 fn heads_unit(facts: &Facts, pid: u32, unit: &Unit) -> bool {
-    let own = (unit.name.as_str(), unit.scope);
-    if unit_of(facts, pid) != Some(own) {
+    let same = |p: u32| {
+        unit_of(facts, p).is_some_and(|(name, scope, _)| name == unit.name && scope == unit.scope)
+    };
+    let Some((_, _, heads)) = unit_of(facts, pid).filter(|_| same(pid)) else {
         return false;
-    }
+    };
     let (chain, _) = walk(&facts.table, pid);
-    chain
-        .get(1)
-        .is_none_or(|&parent| unit_of(facts, parent) != Some(own))
+    heads && chain.get(1).is_none_or(|&parent| !same(parent))
 }
 
 /// The process's name, or its image's file name from the table.

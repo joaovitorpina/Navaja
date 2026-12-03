@@ -6,4 +6,16 @@ import type { UnitScope } from "./UnitScope";
  * processes. Each OS module adds the variants its milestone needs: the
  * Windows service, PID 4 and reserved-range cases come in M5.
  */
-export type Finding = { "kind": "systemd_unit", pid: number, unit: string, scope: UnitScope, };
+export type Finding = { "kind": "systemd_unit", pid: number, unit: string, scope: UnitScope, 
+/**
+ * No other process in the unit (its cgroup and those below it)
+ * started before this one: it is the process systemd started, or
+ * what a forking service left running. A process that a unit's
+ * program launched, or a daemon it left behind that the kernel gave
+ * to PID 1, doesn't head it ([ADR 0007]). `false` when the unit's
+ * processes couldn't be read, and in fixtures captured before it
+ * existed.
+ *
+ * [ADR 0007]: https://github.com/joaovitorpina/Navaja/blob/main/docs/adr/0007-unit-fix-when-holder-heads-it.md
+ */
+heads: boolean, };

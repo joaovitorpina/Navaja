@@ -196,6 +196,7 @@ fn a_free_port_still_has_the_table_and_findings() {
         pid: 1,
         unit: "x.service".into(),
         scope: UnitScope::System,
+        heads: true,
     }];
     let facts = gather(&p, 4999, Proto::Tcp).expect("gathers");
     assert!(facts.sockets.is_empty());

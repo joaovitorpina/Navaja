@@ -179,8 +179,9 @@ stop_tree() { # pid...
 # row label proto port server_pid supervisor_pid holder fix unit note [args]
 row() {
   local label=$1 proto=$2 port=$3 server=$4 supervisor=$5 holder=$6 fix=$7 unit=$8 note=$9
-  local redact=${10:-} name fixture
-  local extra=()
+  local redact=${10:-} as=${11:-} name fixture
+  local extra=() run=("$XTASK")
+  [ "$as" = sudo ] && run=(sudo "$XTASK")
   [ "$proto" = udp ] && extra+=(--udp)
   if [ "$redact" = redact ]; then
     name=$label
@@ -192,7 +193,7 @@ row() {
   fi
   echo "-- $label: server $server, supervisor $supervisor, holders $(holders "$proto" "$port")"
   ps -o pid=,ppid=,args= -p "$(tree "${supervisor/#-/$server}" | paste -sd, -)" || true
-  if "$XTASK" capture-ports "$port" --name "$name" "${extra[@]}"; then
+  if "${run[@]}" capture-ports "$port" --name "$name" "${extra[@]}"; then
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$fixture" "$server" "$supervisor" \
       "$holder" "$fix" "$unit" "$(holders "$proto" "$port" | sed 's/^$/-/')" "$note" >> "$OUT/rows.tsv"
   else
@@ -324,6 +325,15 @@ if [ "$OS" = Linux ]; then
     row python udp 8767 "$(holders udp 8767)" - server kill - "control: a bound UDP socket" redact
   else not_ready controls; fi
   stop_tree "$ctl_tcp" "$ctl_udp"
+  # #85's systemd-resolved fixture, captured again as root: a unit its
+  # holder heads, so the fix stays stop_unit (ADR 0007).
+  resolved=$(holders tcp 53)
+  if [ -d /run/systemd/system ] && [ -n "$resolved" ]; then
+    row systemd-resolved-as-root tcp 53 "${resolved%%,*}" - server stop_unit systemd-resolved.service \
+      "control: systemd-resolved, captured as root" redact sudo
+  else
+    echo "::warning::systemd-resolved: nothing listens on TCP 53"
+  fi
 fi
 
 echo "== Checking explain on each capture"

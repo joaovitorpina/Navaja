@@ -126,6 +126,12 @@ impl Platform for LinuxPlatform {
     /// ([`walk`](crate::gather::walk)). `explain` compares a holder's unit
     /// with its parent's: the unit is the fix only when the holder heads it
     /// (spike S4.3a, ADR 0007).
+    ///
+    /// Each finding says whether its process heads the unit: no other
+    /// process in the unit's cgroup started before it. On the CI runner,
+    /// pm2's daemon runs in the runner's agent unit with PID 1 as its parent
+    /// (spike S4.3a), so a parent outside the unit doesn't show that a
+    /// process heads it.
     fn findings(&self, port: u16, proto: Proto, facts: &Facts) -> Vec<Finding> {
         let mut pids: Vec<u32> = Vec::new();
         for holder in facts
@@ -143,8 +149,14 @@ impl Platform for LinuxPlatform {
         pids.into_iter()
             .filter_map(|pid| {
                 let text = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
-                let (unit, scope) = cgroup::unit_from_cgroup(&text)?;
-                Some(Finding::SystemdUnit { pid, unit, scope })
+                let found = cgroup::unit_cgroup(&text)?;
+                let heads = heads_unit(pid, &found);
+                Some(Finding::SystemdUnit {
+                    pid,
+                    unit: found.unit,
+                    scope: found.scope,
+                    heads,
+                })
             })
             .collect()
     }
@@ -154,4 +166,52 @@ impl Platform for LinuxPlatform {
             reason: Reason::NotSupported,
         })
     }
+}
+
+/// The most processes [`heads_unit`] reads from a unit's cgroups. A unit
+/// with more, a desktop session's, is taken as not headed by the process.
+const UNIT_MEMBERS_MAX: usize = 4096;
+
+/// Whether no other process in the unit started before `pid`: the unit's
+/// cgroup and every cgroup below it, read from the cgroup file system.
+/// `false` when the unit's processes or start times can't be read, so a
+/// unit is never the fix by default.
+fn heads_unit(pid: u32, found: &cgroup::UnitCgroup) -> bool {
+    let start = |p: u32| {
+        i32::try_from(p)
+            .ok()
+            .and_then(|p| procfs::process::Process::new(p).ok())
+            .and_then(|p| p.stat().ok())
+            .map(|s| s.starttime)
+    };
+    let Some(own) = start(pid) else { return false };
+    let Some(members) = cgroup::mounts(found.unified).iter().find_map(|mount| {
+        unit_members(&std::path::Path::new(mount).join(found.path.trim_start_matches('/')))
+    }) else {
+        return false;
+    };
+    members.contains(&pid)
+        && !members
+            .iter()
+            .any(|&m| m != pid && start(m).is_some_and(|s| s < own))
+}
+
+/// The PIDs in a cgroup and the cgroups below it, or `None` when the cgroup
+/// can't be read or holds more than [`UNIT_MEMBERS_MAX`].
+fn unit_members(dir: &std::path::Path) -> Option<Vec<u32>> {
+    let mut pids = Vec::new();
+    let mut dirs = vec![dir.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        let procs = std::fs::read_to_string(dir.join("cgroup.procs")).ok()?;
+        pids.extend(procs.lines().filter_map(|l| l.trim().parse::<u32>().ok()));
+        if pids.len() > UNIT_MEMBERS_MAX {
+            return None;
+        }
+        for entry in std::fs::read_dir(&dir).ok()?.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                dirs.push(entry.path());
+            }
+        }
+    }
+    Some(pids)
 }
