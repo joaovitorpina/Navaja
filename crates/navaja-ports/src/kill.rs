@@ -6,9 +6,10 @@
 //! Ancestors are never in the plan; the respawners among them are named.
 //! It reads one snapshot ([`Facts`]) and returns data: it signals nothing.
 //!
-//! `kill` (#88) builds the plan again from a fresh snapshot, refuses on any
-//! mismatch (`ports.plan_stale`), and signals only the confirmed set,
-//! re-checking each [`ProcId`] just before its signal.
+//! [`kill`] (#88, in `kill/run.rs`) builds the plan again from a fresh
+//! snapshot, refuses on any mismatch ([`PLAN_STALE`]), and signals only the
+//! confirmed set, re-checking each [`ProcId`] just before its signal, then
+//! rescans the port.
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -20,6 +21,10 @@ use crate::gather::walk;
 use crate::model::{
     ChainEnd, Facts, Field, PID_REUSE_SLACK_MS, ProcId, ProcessInfo, ProcessRow, Proto, Reason,
 };
+
+mod run;
+
+pub use run::{Failure, KillDenied, KillReport, PLAN_STALE, kill};
 
 /// Navaja's own process, which no plan may reach: the plan refuses it, the
 /// processes it started (its webview's) and its ancestors.

@@ -24,6 +24,11 @@ ts-rs = { workspace = true, optional = true }
 libc = "0.2.190"
 procfs = { version = "0.18.0", default-features = false }
 
+# Signals on Unix (#88): pidfds on Linux, kill(2) on macOS (ADR 0001). The
+# app already pulls rustix 1.1 with these features.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
+
 # sys/macos (#81): libproc for each process's socket fds and image path,
 # libc for sysctl (KERN_PROC_PID, KERN_PROCARGS2, pcblist_n), the working
 # directory and getpwuid_r (ADR 0001). libproc's build script runs bindgen

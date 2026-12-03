@@ -7,11 +7,16 @@
 //! gone is `Exited`, the kernel is `Protected`, and anything else is
 //! `QueryFailed`. A listener whose process can't be read, such as root's,
 //! keeps its uid and takes its PID from `pcblist_n` (#82), or `NeedsRoot`
-//! where the list can't name it. `signal` is still a stub until #88.
+//! where the list can't name it.
+//!
+//! `signal` checks the start time, then sends the signal with `kill(2)`
+//! (#88): macOS has no pidfd, so a PID reused between the two could still
+//! be reached. The window is the time between two system calls.
 
 mod ffi;
 mod pcblist;
 mod process;
+mod signal;
 mod sockets;
 
 #[cfg(test)]
@@ -91,10 +96,12 @@ impl Platform for MacosPlatform {
         Vec::new()
     }
 
-    fn signal(&self, _target: ProcId, _sig: Signal) -> Result<Signalled, KillError> {
-        Err(KillError::Unavailable {
-            reason: Reason::NotSupported,
-        })
+    fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError> {
+        signal::send(target, sig)
+    }
+
+    fn running(&self, target: ProcId) -> bool {
+        signal::running(target)
     }
 }
 

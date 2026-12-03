@@ -27,6 +27,15 @@ pub trait Platform: Send + Sync {
     fn findings(&self, port: u16, proto: Proto, facts: &Facts) -> Vec<Finding>;
 
     /// Sends `sig` to `target`, after re-checking that `target.pid` still
-    /// started at `target.started_ms`.
+    /// started at `target.started_ms`: one signal per call. A process that
+    /// changed, or has exited (a zombie included), is
+    /// [`KillError::Gone`] and gets nothing. On Windows both signals are
+    /// `TerminateProcess`.
     fn signal(&self, target: ProcId, sig: Signal) -> Result<Signalled, KillError>;
+
+    /// Whether `target` still runs: its PID names a process that started at
+    /// its start time and hasn't exited. A zombie has exited. When the OS
+    /// won't say, the answer is `true`, so a kill never reports a process
+    /// as gone that might still run.
+    fn running(&self, target: ProcId) -> bool;
 }

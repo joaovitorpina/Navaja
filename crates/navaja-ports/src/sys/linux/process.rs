@@ -44,7 +44,7 @@ pub(super) fn started_ms(start_ticks: u64, ticks_per_second: u64, boot_ms: i64) 
     boot_ms.checked_add(i64::try_from(after_boot).ok()?)
 }
 
-fn start_field(stat: &Stat) -> Field<i64> {
+pub(super) fn start_field(stat: &Stat) -> Field<i64> {
     boot_ms()
         .and_then(|boot| {
             started_ms(stat.starttime, procfs::ticks_per_second(), boot).ok_or(Reason::QueryFailed)
@@ -56,7 +56,7 @@ fn is_kernel_thread(stat: &Stat) -> bool {
     stat.flags & PF_KTHREAD != 0
 }
 
-fn is_zombie(stat: &Stat) -> bool {
+pub(super) fn is_zombie(stat: &Stat) -> bool {
     matches!(stat.state, 'Z' | 'X')
 }
 
