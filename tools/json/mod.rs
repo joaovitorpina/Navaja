@@ -1,8 +1,10 @@
 //! JSON formatter: formats, minifies or validates pasted JSON in one pass,
 //! keeping every string and number exactly as written (architecture §8).
 //!
-//! Live formatting stays off until spike S3.2 (#62) has measured the
-//! tokenizer at scale; #67 turns it on as S3.2 decides.
+//! Live as spike S3.2 decided (docs/spikes.md, S3.2): the view runs it live
+//! only in the editor's language band, up to 1 MiB (architecture §6,
+//! `app/src/editor/size.ts`), where every mode takes 8 ms or less, and from
+//! Run above it. The tool has no live limit of its own.
 
 use navaja_core::{
     ActionMeta, Category, Choice, Control, Ctx, InputSpec, OptionSpec, OutputKind, OutputSpec,
@@ -110,7 +112,7 @@ impl Tool for JsonTool {
                         format: OutputKind::Diagnostics,
                     },
                 ],
-                live: false,
+                live: true,
             }),
         }
     }
