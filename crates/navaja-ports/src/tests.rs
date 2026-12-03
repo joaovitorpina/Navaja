@@ -114,8 +114,11 @@ fn socket_query_defaults_to_tcp_on_every_port() {
     assert_eq!(q.port, None);
 }
 
+/// macOS and Windows stay stubs until #78 and #81; Linux has its own tests
+/// in `sys/linux/tests.rs` since #77.
 #[test]
-fn native_platform_is_a_stub_everywhere() {
+#[cfg(not(target_os = "linux"))]
+fn native_platform_is_a_stub_until_its_issue() {
     let p = sys::native();
     let not_supported = PortsError::not_supported();
 
@@ -220,6 +223,7 @@ fn sample_facts() -> Facts {
         findings: vec![Finding::SystemdUnit {
             pid: 18244,
             unit: "example.service".into(),
+            scope: UnitScope::User,
         }],
     }
 }
@@ -232,7 +236,12 @@ fn facts_round_trip() {
     assert_eq!(json["table"]["rows"][0]["ppid"], json!(1));
     assert_eq!(
         json["findings"][0],
-        json!({ "kind": "systemd_unit", "pid": 18244, "unit": "example.service" })
+        json!({
+            "kind": "systemd_unit",
+            "pid": 18244,
+            "unit": "example.service",
+            "scope": "user"
+        })
     );
     assert_eq!(back::<Facts>(json), facts);
 }
@@ -366,5 +375,5 @@ fn platform_is_object_safe_and_shareable() {
     fn shareable<T: Send + Sync + ?Sized>() {}
     shareable::<dyn Platform>();
     let boxed: Box<dyn Platform> = Box::new(sys::native());
-    assert!(boxed.process_table().is_err());
+    assert_eq!(boxed.process(1, Detail::Basic).pid, 1);
 }

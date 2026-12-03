@@ -370,6 +370,13 @@ pub trait ContainerEngine: Send + Sync { fn published(&self) -> …; fn stop(&se
 
 rustix provides signals and pidfd on Unix.
 
+**Linux details (#77):**
+- A listener that several processes hold, such as a forking server's workers, comes back once per holder.
+- A socket with no holder Navaja can see keeps its uid from `/proc/net`. Its PID is `NeedsRoot` when some `/proc/<pid>/fd` was refused (spike S4.1), and `Protected` when every one was read and the socket is still listed, which means the kernel holds it.
+- UDP means bound sockets that aren't connected; a connected one is a client's, on a port the kernel picked.
+- The systemd unit comes from the cgroup path, as a system unit or a user unit (`systemctl --user`). A process in a `.scope`, such as a terminal tab or a login session, has no unit.
+- Start times use the boot time read once per run, so a `ProcId` stays the same between snapshots even when the wall clock is adjusted.
+
 **From facts to text:**
 - `gather()` collects `Facts`, and `explain()` is pure.
 - `render::why_text()` returns a String. It reproduces both target outputs in `BRIEF.md` byte for byte, which the golden tests check.

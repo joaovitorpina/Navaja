@@ -18,6 +18,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }
 
+# sys/linux (#77): sockets and processes from /proc (ADR 0001), and
+# getpwuid_r in sys/linux/ffi.rs for user names.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.190"
+procfs = { version = "0.18.0", default-features = false }
+
 [lints]
 workspace = true
 

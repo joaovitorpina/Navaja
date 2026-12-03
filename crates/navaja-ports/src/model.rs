@@ -255,8 +255,24 @@ impl ProcessInfo {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Finding {
     /// Linux: the process runs in this systemd unit (from its cgroup), so it
-    /// is stopped with `systemctl`, not killed.
-    SystemdUnit { pid: u32, unit: String },
+    /// is stopped with `systemctl` (`systemctl --user` for a user unit), not
+    /// killed.
+    SystemdUnit {
+        pid: u32,
+        unit: String,
+        scope: UnitScope,
+    },
+}
+
+/// Which systemd manager a unit belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum UnitScope {
+    /// The system manager (PID 1): `systemctl`.
+    System,
+    /// A user's manager (`user@<uid>.service`): `systemctl --user`.
+    User,
 }
 
 /// Everything known about one port at one moment. `gather()` collects it,
