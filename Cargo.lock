@@ -2485,7 +2485,9 @@ name = "navaja-tools"
 version = "0.0.0"
 dependencies = [
  "data-encoding",
+ "form_urlencoded",
  "navaja-core",
+ "percent-encoding",
  "proptest",
  "serde",
  "serde_json",
