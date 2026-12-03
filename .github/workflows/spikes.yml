@@ -822,3 +822,39 @@ jobs:
           path: ${{ runner.temp }}/s4-1
           retention-days: 14
           if-no-files-found: error
+
+  # S4.2: does pcblist_n give the right PID for a root listener to a process
+  # without root? scripts/spikes/s4-2.sh starts a TCP and a UDP listener as
+  # the runner user (the control) and as root (sudo), takes each PID from
+  # `sudo lsof`, and runs the probe, scripts/spikes/s4-2-probe.py, which reads
+  # net.inet.tcp.pcblist_n and net.inet.udp.pcblist_n and prints each
+  # socket's so_uid, so_last_pid and so_e_pid, as the runner user and as
+  # root. `netstat -anv` as the runner user goes beside it. macos-26 is arm64;
+  # the Intel half needs a person (docs/spikes.md, S4.2). The table goes to
+  # the run summary; the JSON, the redacted hex dumps and the netstat lines
+  # go to an artifact and the log. PIDs that don't match are a result, not a
+  # failed job: the job fails only when a probe run can't read or parse a
+  # list.
+  # Lifetime: deleted once S4.2 is recorded in docs/spikes.md with the Intel
+  # row from a person's run (issue #80), together with scripts/spikes/s4-2.sh
+  # and s4-2-probe.py.
+  s4-2:
+    name: S4.2 pcblist_n PIDs without root (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read root listeners' PIDs without root
+        shell: bash
+        run: bash scripts/spikes/s4-2.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: s4-2-macos-26
+          path: ${{ runner.temp }}/s4-2
+          retention-days: 14
+          if-no-files-found: error

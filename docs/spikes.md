@@ -678,3 +678,17 @@ Not a spike: one of M2a's exit criteria (roadmap M2a, Exit), checked the same wa
     5. Run `... -Step stop` in both PowerShells, then commit the three files (or attach them to issue #76).
     6. For #79, in the same checkout: `$env:NAVAJA_PEB_FIXTURE = "$PWD\crates\navaja-ports\tests\fixtures\windows\peb-windows-11.json"`, then `cargo test -p navaja-ports --lib -- --ignored --exact sys::windows::tests::capture_peb_fixture`. It writes the Windows 11 PEB version fixture (arguments redacted); commit it with the rest (`crates/navaja-ports/tests/fixtures/windows/README.md`).
   - **The job's lifetime:** `spikes.yml`'s `s4-1` job is deleted once S4.1 is recorded here with the Windows 11 rows from a person's run (issue #76), together with `scripts/spikes/s4-1.sh`, `s4-1.ps1`, `s4-1-listener.ps1` and `s4-1-person.ps1`, the probe and its dev-dependencies.
+
+## S4.2 `pcblist_n`
+
+- **Milestone / gates:** M4, item 4, and first on M4's cut list: `sys/macos/` (#81) comes after it, and the `pcblist_n` reader (#82) only on PASS.
+- **Time box:** 1 d (the roadmap sets none; this is #80's proposal)
+- **Question:** does `pcblist_n` give the right PID for a root listener to a process running without root, on arm64 and on Intel?
+- **Method:**
+  - **The probe**, `scripts/spikes/s4-2-probe.py` (throwaway), reads `net.inet.tcp.pcblist_n` and `net.inet.udp.pcblist_n` with `sysctlbyname` as whoever runs it, and prints each socket's local port and address, `so_uid`, `so_last_pid` and `so_e_pid`. The structures are private in the SDK, so the layout is xnu's (`bsd/netinet/in_pcblist.c`, `bsd/sys/socketvar.h`, `bsd/netinet/in_pcb.h`): an `xinpgen` before and after, and for each socket a run of items, each with a length and a kind and padded to 8 bytes (`xinpcb_n`, `xsocket_n`, two `xsockbuf_n`, `xsockstat_n`, and `xtcpcb_n` for TCP). In that source, `get_pcblist_n` has no privilege check and `sotoxsocket_n` copies `so_uid`, `last_pid` and `e_pid` for every socket; the run is what says whether the shipped kernel does the same. The probe checks each item's length and kind, and the address and protocol of what it reports, and stops with a hex dump on a layout it doesn't recognise.
+  - **Runner half:** `spikes.yml`'s job `s4-2` on macos-26 (arm64), run by hand and on a PR that changes the workflow or `scripts/spikes/` (`scripts/spikes/s4-2.sh`): Python listeners on 127.0.0.1, TCP and UDP, as the runner user (the control) and as root (sudo). Each PID comes from `sudo lsof`. The probe runs as the runner user, as Navaja runs, and as root; `netstat -anv`, which reads the same lists, runs beside it as the runner user.
+  - **Person's half:** the same script on an Intel Mac with macOS 14 or later. No workflow runs on one (roadmap §1), and an x86_64 probe under Rosetta on an arm64 runner still asks an arm64 kernel, so it isn't the same check.
+  - **Raw output:** the records of the spike's own sockets, with the kernel handles zeroed, as UTF-8 hex dumps in `crates/navaja-ports/tests/fixtures/s4-2/`, for #82's parser tests.
+- **PASS if:** the probe, without root, reads the right PID (`sudo lsof`'s) for a TCP and a UDP root listener, on arm64 and on Intel.
+- **FAIL then:** uid only, plus a copyable `sudo lsof`, recorded in an ADR (Rules).
+- **Result:** not run yet.
