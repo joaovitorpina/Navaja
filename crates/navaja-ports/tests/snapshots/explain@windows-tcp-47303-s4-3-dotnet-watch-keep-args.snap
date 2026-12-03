@@ -1,0 +1,118 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47303-s4-3-dotnet-watch-keep-args.json
+---
+{
+  "port": 47303,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 6140
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "s43app.exe"
+    },
+    "user": {
+      "value": "HOST\\user"
+    },
+    "startedMs": {
+      "value": 1796289882924
+    },
+    "uptimeMs": {
+      "value": 796
+    },
+    "cwd": {
+      "value": "C:\\s4-3\\dotnet"
+    },
+    "command": {
+      "value": [
+        "C:\\s4-3\\dotnet\\bin\\Debug\\net11.0\\s43app.exe"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 2516,
+            "name": {
+              "value": "svchost.exe"
+            }
+          },
+          {
+            "pid": 7416,
+            "name": {
+              "value": "hosted-compute-agent"
+            }
+          },
+          {
+            "pid": 3920,
+            "name": {
+              "value": "Runner.Listener.exe"
+            }
+          },
+          {
+            "pid": 888,
+            "name": {
+              "value": "Runner.Worker.exe"
+            }
+          },
+          {
+            "pid": 9600,
+            "name": {
+              "value": "pwsh.exe"
+            }
+          },
+          {
+            "pid": 4628,
+            "name": {
+              "value": "dotnet.exe"
+            }
+          },
+          {
+            "pid": 8288,
+            "name": {
+              "value": "dotnet.exe"
+            }
+          },
+          {
+            "pid": 928,
+            "name": {
+              "value": "dotnet.exe"
+            }
+          },
+          {
+            "pid": 6140,
+            "name": {
+              "value": "s43app.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

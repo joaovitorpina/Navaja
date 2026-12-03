@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47307-s4-3-pm2-cluster-keep-args.json
+---
+Port 47307 (TCP) is held by node.exe (PID 8980), running 4s
+  started from  D:\a\Navaja\Navaja
+  launched by   unavailable (parent PID 2288 has exited)
+  command       C:\hostedtoolcache\windows\node\24.22.3\x64\node.exe C:\s4-3\npm\node_modules\pm2\lib\Daemon.js
+
+To free it:  pd kill 47307

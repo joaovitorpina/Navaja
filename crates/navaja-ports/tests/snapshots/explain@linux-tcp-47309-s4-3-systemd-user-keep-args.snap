@@ -1,0 +1,77 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47309-s4-3-systemd-user-keep-args.json
+---
+{
+  "port": 47309,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 4481
+    },
+    "uid": {
+      "value": 1001
+    },
+    "pidReused": false,
+    "name": {
+      "value": "node"
+    },
+    "user": {
+      "value": "user"
+    },
+    "startedMs": {
+      "value": 1796289834600
+    },
+    "uptimeMs": {
+      "value": 687
+    },
+    "cwd": {
+      "value": "/tmp/s4-3/srv"
+    },
+    "command": {
+      "value": [
+        "/opt/hostedtoolcache/node/24.22.3/x64/bin/node",
+        "/tmp/s4-3/srv/server.js"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 1103,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 4481,
+            "name": {
+              "value": "node"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "navaja-s4-3-user.service",
+      "scope": "user"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "stop_unit",
+    "unit": {
+      "name": "navaja-s4-3-user.service",
+      "scope": "user"
+    }
+  }
+}

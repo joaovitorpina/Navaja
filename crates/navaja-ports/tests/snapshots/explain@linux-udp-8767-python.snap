@@ -7,7 +7,7 @@ description: tests/fixtures/captured/linux-udp-8767-python.json
   "proto": "udp",
   "holder": {
     "pid": {
-      "value": 3803
+      "value": 4527
     },
     "uid": {
       "value": 1001
@@ -20,10 +20,10 @@ description: tests/fixtures/captured/linux-udp-8767-python.json
       "value": "user"
     },
     "startedMs": {
-      "value": 1796287030970
+      "value": 1796289835220
     },
     "uptimeMs": {
-      "value": 4139
+      "value": 800
     },
     "cwd": {
       "value": "~/work/Navaja/Navaja"
@@ -45,31 +45,37 @@ description: tests/fixtures/captured/linux-udp-8767-python.json
             }
           },
           {
-            "pid": 1927,
+            "pid": 1924,
             "name": {
               "value": "hosted-compute-agent"
             }
           },
           {
-            "pid": 1990,
+            "pid": 1981,
             "name": {
               "value": "Runner.Listener"
             }
           },
           {
-            "pid": 2010,
+            "pid": 2001,
             "name": {
               "value": "Runner.Worker"
             }
           },
           {
-            "pid": 3800,
+            "pid": 2364,
             "name": {
               "value": "bash"
             }
           },
           {
-            "pid": 3803,
+            "pid": 2365,
+            "name": {
+              "value": "bash"
+            }
+          },
+          {
+            "pid": 4527,
             "name": {
               "value": "python3.12"
             }
@@ -87,10 +93,6 @@ description: tests/fixtures/captured/linux-udp-8767-python.json
   },
   "alsoHeldBy": [],
   "fix": {
-    "kind": "stop_unit",
-    "unit": {
-      "name": "hosted-compute-agent.service",
-      "scope": "system"
-    }
+    "kind": "kill"
   }
 }

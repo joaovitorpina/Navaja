@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-47301-s4-3-nodemon-keep-args.json
+---
+Port 47301 (TCP) is held by node.exe (PID 2084), running 0s
+  started from  C:\s4-3\srv
+  launched by   ... > Runner.Worker.exe > pwsh.exe > node.exe > node.exe
+  command       C:\hostedtoolcache\windows\node\24.22.3\x64\node.exe C:\s4-3\srv\server.js
+
+To free it:  pd kill 47301

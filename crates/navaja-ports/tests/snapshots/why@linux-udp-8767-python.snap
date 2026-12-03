@@ -2,10 +2,10 @@
 source: crates/navaja-ports/tests/snapshots.rs
 description: tests/fixtures/captured/linux-udp-8767-python.json
 ---
-Port 8767 (UDP) is held by python3.12 (PID 3803), running 4s
+Port 8767 (UDP) is held by python3.12 (PID 4527), running 0s
   started from  ~/work/Navaja/Navaja
-  launched by   ... > Runner.Listener > Runner.Worker > bash > python3.12
+  launched by   ... > Runner.Worker > bash > bash > python3.12
   command       python3 <redacted> <redacted>
   systemd unit  hosted-compute-agent.service
 
-To free it:  systemctl stop hosted-compute-agent.service
+To free it:  pd kill 8767

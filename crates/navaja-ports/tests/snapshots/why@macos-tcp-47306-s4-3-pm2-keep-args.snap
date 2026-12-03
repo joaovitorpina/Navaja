@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47306-s4-3-pm2-keep-args.json
+---
+Port 47306 (TCP) is held by node (PID 4341), running 0s
+  started from  ~/work/Navaja/Navaja
+  launched by   launchd > node > node
+  command       "node /tmp/s4-3/srv/server.js" ""
+
+To free it:  pd kill 47306
