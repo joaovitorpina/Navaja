@@ -364,7 +364,7 @@ pub trait ContainerEngine: Send + Sync { fn published(&self) -> …; fn stop(&se
 
 | OS | Sockets to PIDs | Process details |
 |---|---|---|
-| Windows | `GetExtendedTcpTable` and `GetExtendedUdpTable`, with the socket's `liCreateTimestamp` | Toolhelp, plus a PEB read for the command line and working directory |
+| Windows | `GetExtendedTcpTable` and `GetExtendedUdpTable`, with the socket's `liCreateTimestamp` | Toolhelp; the command line from `ProcessCommandLineInformation` (a PEB read where that call is missing); the working directory, for `why` only, from a PEB read (the 32-bit PEB for a WOW64 process), whose offsets live in `sys/windows/peb.rs` (spike S4.1) |
 | Linux | `/proc/net` and fd inodes (procfs) | `/proc/<pid>` |
 | macOS | libproc; `pcblist_n` only if spike S4.2 passes | `sysctl KERN_PROC_PID` |
 

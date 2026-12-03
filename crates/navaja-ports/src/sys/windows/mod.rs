@@ -1,19 +1,24 @@
 //! Windows (roadmap M4 item 3): sockets from the owner-module tables with
-//! their `liCreateTimestamp`, processes from a Toolhelp snapshot, and owner
-//! verification (architecture §7, Reused PIDs).
+//! their `liCreateTimestamp`, processes from a Toolhelp snapshot, owner
+//! verification (architecture §7, Reused PIDs), command lines, and the
+//! working directory from the PEB for `why` (WOW64 included).
 //!
 //! Every failure maps to the one [`Reason`] spike S4.1 recorded for it
 //! (docs/spikes.md, S4.1): `ERROR_ACCESS_DENIED` is `Protected` for a
 //! protected process or when Navaja already runs elevated, and
 //! `NeedsElevation` otherwise (unelevated, a PPL can't be told from SYSTEM);
 //! a PID that's gone (`ERROR_INVALID_PARAMETER`) is `Exited`; anything else
-//! is `QueryFailed`. The command line and working directory come in #79, and
-//! `signal` in #88.
+//! is `QueryFailed`. A process with no command line or working directory
+//! gives a reason, never an empty string. `signal` comes in #88.
 
+mod args;
 mod ffi;
+mod peb;
 mod process;
 mod sockets;
 
+#[cfg(test)]
+mod fixture;
 #[cfg(test)]
 mod tests;
 
