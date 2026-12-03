@@ -19,3 +19,12 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
     event.key.toLowerCase() === 'k' || (!PRINTABLE_ASCII.test(event.key) && event.code === 'KeyK')
   );
 }
+
+/** 1 for F6, -1 for Shift+F6, 0 for any other key. */
+export function paneStep(event: KeyboardEvent): 1 | -1 | 0 {
+  // `code` too: WebKitGTK reports some keys with `key` "Unidentified".
+  if (event.key !== 'F6' && event.code !== 'F6') return 0;
+  // Ctrl+F6 and Alt+F6 belong to the window manager on some desktops.
+  if (event.ctrlKey || event.altKey || event.metaKey) return 0;
+  return event.shiftKey ? -1 : 1;
+}
