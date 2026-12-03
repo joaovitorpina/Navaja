@@ -10,7 +10,10 @@
 //!    then up to 3 s to exit, then SIGKILL if it still runs. Windows has no
 //!    SIGTERM: every target gets `TerminateProcess`.
 //! 6. A rescan reports what was killed, gone or failed, the survivors, and
-//!    whether the port is free.
+//!    whether the port is free. While a socket the rescan lists belongs to a
+//!    target that no longer runs, the rescan is taken again, for up to 1 s:
+//!    Windows lists a socket for a moment after `TerminateProcess` (spike
+//!    S4.3b).
 
 use std::time::{Duration, Instant};
 
@@ -19,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{KillPlan, NavajaProcess, plan_kill};
 use crate::gather::gather;
-use crate::model::{Field, KillError, PortsError, ProcId, Proto, Signal, Signalled};
+use crate::model::{Facts, Field, KillError, PortsError, ProcId, Proto, Signal, Signalled};
 use crate::platform::Platform;
 
 /// The error code the ports tool reports for [`KillDenied::Stale`].
@@ -99,7 +102,10 @@ pub(crate) struct Escalation {
     pub term_grace: Option<Duration>,
     /// How long the last signal gets to end the targets before the rescan.
     pub settle: Duration,
-    /// How often the targets are checked while waiting.
+    /// How long the rescan is taken again while it lists a socket of a
+    /// target that no longer runs.
+    pub release: Duration,
+    /// How often the targets, and the port, are checked while waiting.
     pub poll: Duration,
 }
 
@@ -108,6 +114,7 @@ impl Escalation {
     pub(crate) const UNIX: Self = Self {
         term_grace: Some(Duration::from_secs(3)),
         settle: Duration::from_secs(2),
+        release: Duration::from_secs(1),
         poll: Duration::from_millis(50),
     };
 
@@ -163,7 +170,8 @@ impl Clock for SystemClock {
 /// SIGKILL if it still runs 3 s later; on Windows, `TerminateProcess`. Each
 /// signal re-checks the target's identity first, so a process that exited
 /// or whose PID was reused meanwhile is skipped. A rescan of the port
-/// reports the outcome. This blocks for up to about 5 s.
+/// reports the outcome; while it lists a socket of a target that no longer
+/// runs, it is taken again, for up to 1 s. This blocks for up to about 6 s.
 ///
 /// # Errors
 ///
@@ -207,7 +215,13 @@ pub(crate) fn kill_with<P: Platform + ?Sized>(
     let mut report = stop(platform, &targets, escalation, clock);
     report.port = confirmed.port;
     report.proto = confirmed.proto;
-    match gather(platform, confirmed.port, confirmed.proto) {
+    let ended: Vec<u32> = report
+        .killed
+        .iter()
+        .map(|k| k.target.pid)
+        .chain(report.gone.iter().map(|g| g.pid))
+        .collect();
+    match rescan(platform, confirmed, &ended, escalation, clock) {
         Ok(after) => {
             report.port_free = Field::Value(after.sockets.is_empty());
             for socket in &after.sockets {
@@ -219,6 +233,32 @@ pub(crate) fn kill_with<P: Platform + ?Sized>(
         Err(e) => report.port_free = Field::Unavailable(e.reason),
     }
     Ok(report)
+}
+
+/// Gathers the port again until no socket belongs to a process in `ended`,
+/// or `escalation.release` has passed. A process that exited can still be
+/// listed with its socket for a moment: Windows does after
+/// `TerminateProcess` (spike S4.3b).
+fn rescan<P: Platform + ?Sized>(
+    platform: &P,
+    confirmed: &KillPlan,
+    ended: &[u32],
+    escalation: Escalation,
+    clock: &dyn Clock,
+) -> Result<Facts, PortsError> {
+    let until = clock.now() + escalation.release;
+    loop {
+        let after = gather(platform, confirmed.port, confirmed.proto);
+        let lingers = after.as_ref().is_ok_and(|f| {
+            f.sockets
+                .iter()
+                .any(|s| s.pid.value().is_some_and(|p| ended.contains(p)))
+        });
+        if !lingers || clock.now() >= until {
+            return after;
+        }
+        clock.sleep(escalation.poll.min(until.saturating_sub(clock.now())));
+    }
 }
 
 /// Whether `fresh` plans what `confirmed` did. Only the snapshot's time may

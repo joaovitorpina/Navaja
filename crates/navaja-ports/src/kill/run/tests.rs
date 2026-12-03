@@ -390,6 +390,58 @@ fn a_holder_the_plan_did_not_reach_keeps_the_port() {
 }
 
 #[test]
+fn a_socket_still_listed_for_a_killed_target_is_waited_out() {
+    // Windows lists a socket for a moment after `TerminateProcess`.
+    let f = server_tree();
+    let plan = confirmed(&f);
+    let platform = FakePlatform {
+        lingering_reads: 3.into(),
+        ..FakePlatform::from_facts(&f)
+    };
+    let clock = FakeClock::default();
+
+    let report = kill_with(&platform, &plan, &NAVAJA, Escalation::WINDOWS, &clock).unwrap();
+    assert_eq!(report.port_free, Field::Value(true));
+    assert!(report.held_by.is_empty());
+    assert_eq!(
+        clock.now(),
+        Duration::from_millis(150),
+        "three rescans 50 ms apart"
+    );
+}
+
+#[test]
+fn a_socket_listed_for_a_killed_target_past_1_s_is_reported() {
+    let f = server_tree();
+    let plan = confirmed(&f);
+    let platform = FakePlatform {
+        lingering_reads: 1_000.into(),
+        ..FakePlatform::from_facts(&f)
+    };
+    let clock = FakeClock::default();
+
+    let report = kill_with(&platform, &plan, &NAVAJA, Escalation::WINDOWS, &clock).unwrap();
+    assert_eq!(report.port_free, Field::Value(false));
+    assert_eq!(report.held_by, [Field::Value(300)]);
+    assert_eq!(clock.now(), Duration::from_secs(1));
+}
+
+#[test]
+fn a_holder_the_plan_did_not_reach_is_not_waited_for() {
+    let mut f = server_tree();
+    f.sockets.push(socket(700));
+    f.table.rows.push(row(700, Some(1), 30, "/usr/bin/python3"));
+    f.processes.push(info(700, "python3"));
+    let plan = confirmed(&f);
+    let platform = FakePlatform::from_facts(&f);
+    let clock = FakeClock::default();
+
+    let report = kill_with(&platform, &plan, &NAVAJA, Escalation::UNIX, &clock).unwrap();
+    assert_eq!(report.held_by, [Field::Value(700)]);
+    assert_eq!(clock.now(), Duration::ZERO);
+}
+
+#[test]
 fn stale_is_reported_as_ports_plan_stale() {
     assert_eq!(PLAN_STALE.as_str(), "ports.plan_stale");
     let denied = serde_json::to_value(KillDenied::Refused).unwrap();
