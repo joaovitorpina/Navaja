@@ -1,8 +1,8 @@
 //! One [`Platform`](crate::Platform) per OS, chosen by `cfg(target_os)`.
 //!
-//! Each module starts as a stub that answers `NotSupported` or an empty list;
-//! #77 to #82 fill them in. `unsafe` is allowed only in an OS's `ffi` module
-//! (docs/architecture.md §2).
+//! Linux (#77), Windows (#78, #79) and macOS (#81) read the OS; `signal` is
+//! still a stub on each until #88. `unsafe` is allowed only in an OS's `ffi`
+//! module (docs/architecture.md §2).
 
 #[cfg(target_os = "linux")]
 mod linux;
