@@ -50,6 +50,11 @@ fn find<'a>(rows: &'a [KeyValueRow], key: &str) -> &'a KeyValueRow {
         .unwrap_or_else(|| panic!("no row {key} in {rows:?}"))
 }
 
+/// A JWS's payload rows; a JWE has none.
+fn payload_rows(out: &Decoded) -> &[KeyValueRow] {
+    out.payload.as_deref().expect("a signed token's payload")
+}
+
 fn pairs(rows: &[KeyValueRow]) -> Vec<(&str, &str)> {
     rows.iter()
         .map(|r| (r.key.as_str(), r.value.as_str()))
@@ -68,7 +73,7 @@ fn an_expired_token_shows_expired_with_the_relative_time() {
         status.note.as_deref(),
         Some("exp was 3 hours 12 minutes ago")
     );
-    let exp_row = find(&out.payload, "exp");
+    let exp_row = find(payload_rows(&out), "exp");
     assert_eq!(exp_row.value, exp.to_string());
     assert_eq!(
         exp_row.note.as_deref(),
@@ -88,7 +93,7 @@ fn a_future_nbf_shows_not_yet_valid() {
 #[test]
 fn a_bearer_prefix_is_ignored() {
     let plain = hs256(r#"{"sub":"1234567890"}"#);
-    let expected = pairs(&decoded(&plain).payload)
+    let expected = pairs(payload_rows(&decoded(&plain)))
         .iter()
         .map(|&(k, v)| (k.to_owned(), v.to_owned()))
         .collect::<Vec<_>>();
@@ -99,7 +104,7 @@ fn a_bearer_prefix_is_ignored() {
         format!("  Bearer   {plain}\n"),
     ] {
         let got = decoded(&text);
-        let got: Vec<_> = pairs(&got.payload)
+        let got: Vec<_> = pairs(payload_rows(&got))
             .iter()
             .map(|&(k, v)| (k.to_owned(), v.to_owned()))
             .collect();
@@ -185,7 +190,7 @@ fn claims_keep_their_order_and_show_non_strings_as_json() {
         r#"{"z":1,"a":"text","n":null,"b":true,"arr":[1,"x"],"obj":{"k":"v"},"f":1.5,"u":"é\n"}"#,
     ));
     assert_eq!(
-        pairs(&out.payload),
+        pairs(payload_rows(&out)),
         [
             ("z", "1"),
             ("a", "text"),
@@ -206,7 +211,7 @@ fn a_repeated_claim_is_shown_twice_and_the_last_one_counts() {
         NOW + 60,
         NOW - 60
     )));
-    let exps: Vec<_> = out.payload.iter().filter(|r| r.key == "exp").collect();
+    let exps: Vec<_> = payload_rows(&out).iter().filter(|r| r.key == "exp").collect();
     assert_eq!(exps.len(), 2);
     assert!(
         exps[0]
@@ -269,7 +274,7 @@ fn times_show_epoch_utc_and_relative_time() {
     for &(value, note) in cases {
         let out = decoded(&hs256(&format!(r#"{{"iat":{value}}}"#)));
         assert_eq!(
-            find(&out.payload, "iat").note.as_deref(),
+            find(payload_rows(&out), "iat").note.as_deref(),
             Some(note),
             "{value}"
         );
@@ -386,17 +391,172 @@ fn whitespace_padding_and_either_alphabet_are_accepted() {
         .enumerate()
         .flat_map(|(i, c)| if i % 10 == 9 { vec![c, '\n'] } else { vec![c] })
         .collect();
-    let expected = pairs(&decoded(&url).payload)
+    let expected = pairs(payload_rows(&decoded(&url)))
         .iter()
         .map(|&(k, v)| (k.to_owned(), v.to_owned()))
         .collect::<Vec<_>>();
     for text in [standard, wrapped] {
-        let got: Vec<_> = pairs(&decoded(&text).payload)
+        let got: Vec<_> = pairs(payload_rows(&decoded(&text)))
             .iter()
             .map(|&(k, v)| (k.to_owned(), v.to_owned()))
             .collect();
         assert_eq!(got, expected, "{text:?}");
     }
+}
+
+// ---- Encrypted tokens (JWE) ----
+
+/// RFC 7516 appendix A.3: A128KW and A128CBC-HS256. Its four encrypted parts.
+const JWE_PARTS: [&str; 4] = [
+    "6KB707dM9YTIgHtLvtgWQ8mKwboJW3of9locizkDTHzBC2IlrT1oOQ",
+    "AxY8DCtDaGlsbGljb3RoZQ",
+    "KDlTtXchhZTGufMYmOYGS4HffxPSUrfmqCHXaI9wOGY",
+    "U0m_YmjN04DJvceFICbCVQ",
+];
+
+fn jwe(header: &str) -> String {
+    format!("{}.{}", b64(header), JWE_PARTS.join("."))
+}
+
+fn rfc_jwe() -> String {
+    jwe(r#"{"alg":"A128KW","enc":"A128CBC-HS256"}"#)
+}
+
+#[test]
+fn a_jwe_shows_its_header_only() {
+    let text = rfc_jwe();
+    assert!(text.starts_with("eyJhbGciOiJBMTI4S1ciLCJlbmMiOiJBMTI4Q0JDLUhTMjU2In0."));
+    let out = decoded(&text);
+    assert_eq!(
+        pairs(&out.header),
+        [("alg", "A128KW"), ("enc", "A128CBC-HS256")]
+    );
+    assert_eq!(
+        out.header[0].note.as_deref(),
+        Some("Key wrapped with AES-128 Key Wrap")
+    );
+    assert_eq!(
+        out.header[1].note.as_deref(),
+        Some("Content encrypted with AES-128 CBC and HMAC SHA-256")
+    );
+    assert!(out.payload.is_none());
+    assert_eq!(
+        pairs(&out.token),
+        [
+            ("Type", "encrypted (JWE)"),
+            ("Status", "unknown"),
+            ("Signature", NOT_VERIFIED),
+        ]
+    );
+    assert_eq!(
+        out.token[0].note.as_deref(),
+        Some("Only the header is shown: the payload was not decrypted")
+    );
+}
+
+#[test]
+fn a_jwe_shows_nothing_from_its_encrypted_parts() {
+    let text = rfc_jwe();
+    let out = run_single(TOOL, "decode", json!({ "input": text })).unwrap();
+    assert_eq!(out["payload"], Value::Null);
+    let shown = out.to_string();
+    for part in JWE_PARTS {
+        assert!(!shown.contains(part), "{part} in {shown}");
+        // Nor any of its decoded bytes as text, such as the IV's "Cthilicothe".
+        let bytes = data_encoding::BASE64URL_NOPAD
+            .decode(part.as_bytes())
+            .unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        for word in text.split(|c: char| !c.is_ascii_alphanumeric()) {
+            if word.len() >= 6 {
+                assert!(!shown.contains(word), "{word:?} in {shown}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_jwe_with_dir_has_an_empty_encrypted_key() {
+    let text = format!(
+        "{}..{}.{}.{}",
+        b64(r#"{"alg":"dir","enc":"A256GCM","zip":"DEF","kid":"k1"}"#),
+        JWE_PARTS[1],
+        JWE_PARTS[2],
+        JWE_PARTS[3]
+    );
+    let out = decoded(&text);
+    let notes: Vec<_> = out.header.iter().map(|r| r.note.as_deref()).collect();
+    assert_eq!(
+        notes,
+        [
+            Some("A shared key used directly, with no encrypted key"),
+            Some("Content encrypted with AES-256 GCM"),
+            Some("Compressed with DEFLATE before encryption"),
+            None,
+        ]
+    );
+}
+
+#[test]
+fn a_jwe_takes_the_same_lenient_input() {
+    let plain = rfc_jwe();
+    let wrapped: String = plain
+        .chars()
+        .enumerate()
+        .flat_map(|(i, c)| if i % 20 == 19 { vec![c, '\n'] } else { vec![c] })
+        .collect();
+    let standard = plain.replace('_', "/");
+    for text in [format!("BEARER {plain}"), wrapped, standard] {
+        assert_eq!(
+            pairs(&decoded(&text).header),
+            [("alg", "A128KW"), ("enc", "A128CBC-HS256")],
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn a_jwe_header_keeps_unknown_values_and_repeats() {
+    let out = decoded(&jwe(r#"{"alg":"HS256","enc":"X","enc":"A128GCM","cty":"JWT"}"#));
+    // A JWS algorithm in a JWE header gets no note: it names no key method.
+    assert_eq!(out.header[0].note, None);
+    assert_eq!(
+        out.header[1].note.as_deref(),
+        Some("This name appears more than once; most libraries use the last")
+    );
+    assert_eq!(
+        out.header[2].note.as_deref(),
+        Some(
+            "Content encrypted with AES-128 GCM. This name appears more than once; most \
+             libraries use the last"
+        )
+    );
+    assert_eq!(out.header[3].value, "JWT");
+}
+
+#[test]
+fn a_large_jwe_ciphertext_is_checked_to_the_end() {
+    // Past the 64 KiB chunk the check reads in, both ways.
+    let ciphertext = "A".repeat(200_003 * 4);
+    let good = format!("{}.{}.{}.{ciphertext}.{}", b64("{}"), JWE_PARTS[0], JWE_PARTS[1], JWE_PARTS[3]);
+    assert!(decoded(&good).payload.is_none());
+    let bad = good.replacen(&ciphertext, &format!("{}*", &ciphertext[1..]), 1);
+    let (code, details, _) = failure(&bad);
+    assert_eq!(code, "jwt.invalid_base64");
+    assert_eq!(details, Some(json!({ "part": "ciphertext" })));
+    // One symbol too many is a length no Base64 text can have.
+    let long = good.replacen(&ciphertext, &format!("{ciphertext}A"), 1);
+    assert_eq!(failure(&long).0, "jwt.invalid_base64");
+}
+
+#[test]
+fn a_wrong_part_count_names_both_shapes() {
+    let (_, _, message) = failure("a.b.c.d");
+    assert_eq!(
+        message,
+        "A JWT has three parts separated by dots, or five if it is encrypted, but this has 4. \
+         Check that the whole token was pasted."
+    );
 }
 
 // ---- Errors ----
@@ -420,7 +580,36 @@ fn every_error_code() {
             "jwt.wrong_part_count",
             json!({ "expected": 3, "found": 4 }),
         ),
-        (format!("{good}.a.b.c.d"), "jwt.encrypted", Value::Null),
+        (
+            format!("{good}.a.b.c.d"),
+            "jwt.invalid_base64",
+            json!({ "part": "encrypted key" }),
+        ),
+        (
+            format!("{good}..a*b.c.d"),
+            "jwt.invalid_base64",
+            json!({ "part": "initialization vector" }),
+        ),
+        (
+            format!("{good}...a.d"),
+            "jwt.invalid_base64",
+            json!({ "part": "ciphertext" }),
+        ),
+        (
+            format!("{good}....d$"),
+            "jwt.invalid_base64",
+            json!({ "part": "authentication tag" }),
+        ),
+        (
+            format!("{}....", b64("[]")),
+            "jwt.not_object",
+            json!({ "part": "header" }),
+        ),
+        (
+            format!("{}....", b64("{")),
+            "jwt.invalid_json",
+            json!({ "part": "header", "line": 1, "column": 1 }),
+        ),
         (
             format!("{good}.{good}.a*b"),
             "jwt.invalid_base64",
@@ -476,6 +665,7 @@ fn messages_never_repeat_the_token() {
         format!("{secret}.{secret}"),
         format!("{secret}.{secret}.{secret}"),
         format!("{}.{secret}*.x", b64("{}")),
+        format!("{}.{secret}.{secret}.{secret}*.{secret}", b64("{}")),
     ] {
         let (_, details, message) = failure(&text);
         assert!(!message.contains(secret), "{message}");
@@ -558,8 +748,8 @@ proptest! {
             b64(&payload),
         );
         let out = decoded(&text);
-        prop_assert_eq!(out.payload.len(), claims.len());
-        for (row, (name, value)) in out.payload.iter().zip(&claims) {
+        prop_assert_eq!(payload_rows(&out).len(), claims.len());
+        for (row, (name, value)) in payload_rows(&out).iter().zip(&claims) {
             prop_assert_eq!(&row.key, name);
             prop_assert_eq!(&row.value, &shown(value));
         }
