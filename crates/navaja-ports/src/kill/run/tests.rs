@@ -450,9 +450,11 @@ mod native {
             let table = platform.process_table().expect("process table");
             if let Some(row) = table.get(pid)
                 && let Field::Value(path) = &row.image
+                // Windows keeps the image's own case: `PING.EXE`.
                 && file_name(path)
+                    .to_ascii_lowercase()
                     .trim_end_matches(".exe")
-                    .eq_ignore_ascii_case(image)
+                    == image
                 && let Some(id) = row.id()
             {
                 return id;
