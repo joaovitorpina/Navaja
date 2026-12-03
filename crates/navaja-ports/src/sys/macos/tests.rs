@@ -16,6 +16,10 @@ use crate::platform::Platform;
 
 const TCP_DUMP: &str = include_str!("../../../tests/fixtures/s4-2/darwin-arm64-tcp.hexdump.txt");
 const UDP_DUMP: &str = include_str!("../../../tests/fixtures/s4-2/darwin-arm64-udp.hexdump.txt");
+const INTEL_TCP_DUMP: &str =
+    include_str!("../../../tests/fixtures/s4-2/darwin-x86_64-tcp.hexdump.txt");
+const INTEL_UDP_DUMP: &str =
+    include_str!("../../../tests/fixtures/s4-2/darwin-x86_64-udp.hexdump.txt");
 
 /// One of S4.2's hex dumps, section by section: the `xinpgen`, then every
 /// item as dumped (already padded to 8 bytes).
@@ -110,6 +114,37 @@ fn udp_list_gives_bound_sockets_with_their_uid_and_s4_2s_pids() {
         vec![
             kernel_socket(Proto::Udp, 47203, 501, 1464),
             kernel_socket(Proto::Udp, 47204, 0, 1470),
+        ]
+    );
+}
+
+#[test]
+fn intel_tcp_list_gives_listeners_with_their_uid_and_s4_2s_pids() {
+    // S4.2's Intel half: macos-15-intel, macOS 15.7.9, x86_64.
+    let list = list_from_dump(INTEL_TCP_DUMP);
+    let mut found =
+        pcblist::parse(&list, Proto::Tcp, None).expect("S4.2's Intel TCP records parse");
+    found.sort_by_key(|k| k.local.port);
+    assert_eq!(
+        found,
+        vec![
+            kernel_socket(Proto::Tcp, 47201, 501, 1371),
+            kernel_socket(Proto::Tcp, 47202, 0, 1379),
+        ]
+    );
+}
+
+#[test]
+fn intel_udp_list_gives_bound_sockets_with_their_uid_and_s4_2s_pids() {
+    let list = list_from_dump(INTEL_UDP_DUMP);
+    let mut found =
+        pcblist::parse(&list, Proto::Udp, None).expect("S4.2's Intel UDP records parse");
+    found.sort_by_key(|k| k.local.port);
+    assert_eq!(
+        found,
+        vec![
+            kernel_socket(Proto::Udp, 47203, 501, 1373),
+            kernel_socket(Proto::Udp, 47204, 0, 1380),
         ]
     );
 }
