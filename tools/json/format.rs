@@ -65,8 +65,37 @@ pub(crate) struct Outcome {
 /// Formats, minifies or validates `text`. The only error is `core.cancelled`;
 /// invalid JSON is an error diagnostic in the outcome.
 pub(crate) fn process(text: &str, style: Style, ctx: &Ctx<'_>) -> Result<Outcome, ToolError> {
-    let mut parser = Parser::new(text, style);
-    let result = parser.run(ctx)?;
+    let (parser, result) = match style {
+        // A formatted result can outgrow its input by an amount only a full
+        // pass knows (a minified document grows by about half, a deep one
+        // quadratically). So a first pass counts it without writing, and the
+        // second writes into a buffer of exactly that size: the peak stays
+        // the input plus the result, with no buffer doubling on the way
+        // (S3.2, ADR 0006). Invalid JSON and a result over the cap stop at
+        // the first pass, before any buffer exists.
+        Style::Pretty(_) => {
+            let mut count = Parser::new(text, style, None);
+            let counted = count.run(ctx)?;
+            if counted.is_err() {
+                (count, counted)
+            } else {
+                let mut write = Parser::new(text, style, Some(count.len));
+                let written = write.run(ctx)?;
+                (write, written)
+            }
+        }
+        // Minifying only drops whitespace, so the input's size is enough.
+        Style::Minify => {
+            let mut parser = Parser::new(text, style, Some(text.len()));
+            let result = parser.run(ctx)?;
+            (parser, result)
+        }
+        Style::Validate => {
+            let mut parser = Parser::new(text, style, None);
+            let result = parser.run(ctx)?;
+            (parser, result)
+        }
+    };
     let Parser {
         out,
         warnings,
@@ -289,8 +318,13 @@ struct Parser<'a> {
     text: &'a str,
     bytes: &'a [u8],
     pos: usize,
-    /// `None` when validating.
+    /// The result, when this pass writes one.
     out: Option<String>,
+    /// The result's length in bytes so far, counted whether or not `out`
+    /// holds it (not when validating).
+    len: usize,
+    /// Whether this pass measures a result (format and minify).
+    measure: bool,
     /// The indent unit when formatting.
     indent: Option<&'static str>,
     /// One entry per open container: `true` for an object.
@@ -303,22 +337,20 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    fn new(text: &'a str, style: Style) -> Self {
-        let (out, indent) = match style {
-            Style::Validate => (None, None),
-            Style::Minify => (Some(String::with_capacity(text.len())), None),
-            Style::Pretty(unit) => (
-                Some(String::with_capacity(
-                    text.len().saturating_add(text.len() / 2),
-                )),
-                Some(unit),
-            ),
+    /// A pass over `text`. With a `capacity`, it writes the result into a
+    /// buffer of that size; without one, it only counts the result's length.
+    fn new(text: &'a str, style: Style, capacity: Option<usize>) -> Self {
+        let indent = match style {
+            Style::Pretty(unit) => Some(unit),
+            Style::Minify | Style::Validate => None,
         };
         Self {
             text,
             bytes: text.as_bytes(),
             pos: 0,
-            out,
+            out: capacity.map(String::with_capacity),
+            len: 0,
+            measure: style != Style::Validate,
             indent,
             stack: Vec::new(),
             just_opened: false,
@@ -505,28 +537,37 @@ impl<'a> Parser<'a> {
 
     /// A line break and the current depth's indentation, when formatting.
     fn newline(&mut self) -> Result<(), Fault> {
-        let (Some(out), Some(unit)) = (self.out.as_mut(), self.indent) else {
+        let Some(unit) = self.indent else {
             return Ok(());
         };
         let depth = self.stack.len();
-        let grow = 1 + depth.saturating_mul(unit.len());
-        if out.len().saturating_add(grow) > MAX_OUTPUT_BYTES {
-            return Err(Fault::TooLarge);
-        }
-        out.push('\n');
-        for _ in 0..depth {
-            out.push_str(unit);
+        self.grow(1 + depth.saturating_mul(unit.len()))?;
+        if let Some(out) = self.out.as_mut() {
+            out.push('\n');
+            for _ in 0..depth {
+                out.push_str(unit);
+            }
         }
         Ok(())
     }
 
     fn write(&mut self, text: &str) -> Result<(), Fault> {
+        if self.measure {
+            self.grow(text.len())?;
+        }
         if let Some(out) = self.out.as_mut() {
-            if out.len().saturating_add(text.len()) > MAX_OUTPUT_BYTES {
-                return Err(Fault::TooLarge);
-            }
             out.push_str(text);
         }
+        Ok(())
+    }
+
+    /// Counts `bytes` more of the result, or stops at the output cap.
+    fn grow(&mut self, bytes: usize) -> Result<(), Fault> {
+        let len = self.len.saturating_add(bytes);
+        if len > MAX_OUTPUT_BYTES {
+            return Err(Fault::TooLarge);
+        }
+        self.len = len;
         Ok(())
     }
 
