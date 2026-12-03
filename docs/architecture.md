@@ -146,7 +146,7 @@ register_tools! {
 
 - **Dependencies:** a tool PR never changes the root `Cargo.toml`; tool-gate rejects it. In `tools/Cargo.toml`, a crate already in the root `[workspace.dependencies]` takes `workspace = true`, and any other crate carries its version. Adding to the root table is a `host-change` PR.
   - **A system tool's new crate:** `crates/navaja-<x>/` joins the workspace through `crates/*`. `tools/Cargo.toml` takes it as `navaja-<x> = { path = "../crates/navaja-<x>" }`, with no version (`deny.toml` sets `allow-wildcard-paths`). The crate's own `Cargo.toml` follows the same rule for its dependencies.
-- **Strings:** text goes through `t(key, fallback)`. Keys derive from the tool id, action, option and error code, and Rust's English text is the fallback, so a text tool needs no `.ts` edit. A custom view adds its own `tools/<id>/ui/i18n/en.ts`.
+- **Strings:** text goes through `t(key, fallback)`. Keys derive from the tool id, action, option and error code, and Rust's English text is the fallback, so a text tool needs no `.ts` edit. A custom view adds its own `tools/<id>/ui/i18n/en.ts`. Output values a tool builds in Rust (table values and notes, the ports why text) are English data and don't go through `t()` (roadmap §2).
 - **Custom views** live in `tools/<id>/ui/`. The shell finds them with `import.meta.glob('@tools/*/ui/View.svelte')`.
   - **Imports:** the ESLint rule `navaja/view-imports` (`app/eslint/view-imports.js`) applies to every script file under `tools/*/ui/`. A view may import only:
     - relative paths that resolve inside its own `tools/<id>/ui/` folder, written without back slashes or percent escapes;
