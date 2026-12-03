@@ -1,0 +1,70 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-53-systemd-resolved-as-root.json
+---
+{
+  "port": 53,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 786
+    },
+    "uid": {
+      "value": 991
+    },
+    "pidReused": false,
+    "name": {
+      "value": "systemd-resolved"
+    },
+    "user": {
+      "value": "systemd-resolve"
+    },
+    "startedMs": {
+      "value": 1796286943450
+    },
+    "uptimeMs": {
+      "value": 91674
+    },
+    "cwd": {
+      "value": "/"
+    },
+    "command": {
+      "value": [
+        "/usr/lib/systemd/systemd-resolved"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 1,
+            "name": {
+              "value": "systemd"
+            }
+          },
+          {
+            "pid": 786,
+            "name": {
+              "value": "systemd-resolved"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": {
+      "name": "systemd-resolved.service",
+      "scope": "system"
+    }
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "stop_unit",
+    "unit": {
+      "name": "systemd-resolved.service",
+      "scope": "system"
+    }
+  }
+}

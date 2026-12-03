@@ -26,7 +26,7 @@ Navaja/
 ├── .github/workflows/    ci · advisories · bundle · spikes · release · release-build
 ├── crates/
 │   ├── navaja-core/      Tool, ToolMeta, UiSpec, payload types, ToolError, Ctx, Registry, search::rank, sys::spawn_system
-│   ├── navaja-ports/     model · platform · gather · explain · render · kill · sys/{windows,linux,macos}/ · testing (FakePlatform) · tests/{golden,fixtures,live.rs}
+│   ├── navaja-ports/     model · platform · gather · explain · render · kill · sys/{windows,linux,macos}/ · testing (FakePlatform) · tests/{golden,fixtures,snapshots,live.rs}
 │   └── navaja-docker/    ContainerEngine over bollard 0.21 ("pipe" feature only) + local-only endpoint validator
 ├── tools/                crate navaja-tools, one folder per tool
 │   ├── lib.rs            register_tools! { … }   ← the one registration line per tool
@@ -401,6 +401,7 @@ rustix provides signals and pidfd on Unix.
   - Detail lines are a two-space indent and a 14-column label: `started from`, `launched by`, `command`, then `systemd unit` and `also held by` when there are any. The chain shows its four nearest processes, a longer one starting with `... > `; the uptime shows its two largest units (`45s`, `2h 14m`, `3d 2h`). Arguments with whitespace are quoted.
   - The text is English data, like other tools' output values (#66); the ports view translates `Reason`s and its own labels through `t()`.
 - A reason is shown whenever a field is unavailable (`unavailable (needs root)`), so no line has an empty value.
+- Real machines are covered by insta snapshots (#85): `cargo xtask capture-ports <port>` writes one port's `Facts` on the machine it runs on to `crates/navaja-ports/tests/fixtures/captured/`, and `tests/snapshots.rs` snapshots `explain()` and `why_text()` for every file there, on every OS (fixtures from Windows, Linux and macOS are committed). Before writing, it replaces every argument after the program with `<redacted>` (`--keep-args` keeps them and adds `-keep-args` to the file name), shows the capturing account as `user` and its home as `~` (and the Windows machine name as `HOST`; `--keep-user` keeps them), and trims the process table to the holders' chains, after checking that the trimmed facts explain the same.
 - Arguments that look like secrets are masked (`***`) in `explain()`, before the view or the text sees them (`explain/mask.rs`):
   - a secret name, which with `-`, `_` and `.` removed contains `password`, `passwd`, `passphrase`, `secret`, `token`, `apikey`, `accesskey`, `privatekey`, `credential` or `authorization`, or has the word `pass`, `auth` or `key`: `--name=value`, `NAME=value` and `Name: value` mask the value, and a bare `--name` masks the next argument unless it starts with `-`;
   - `Bearer` masks the next argument, and `Bearer <token>` its token;

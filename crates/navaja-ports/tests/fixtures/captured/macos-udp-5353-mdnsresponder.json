@@ -1,0 +1,111 @@
+{
+  "port": 5353,
+  "proto": "udp",
+  "nowMs": 1796287367923,
+  "sockets": [
+    {
+      "proto": "udp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 5353,
+      "pid": {
+        "value": 215
+      },
+      "uid": {
+        "value": 65
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    },
+    {
+      "proto": "udp",
+      "family": "v6",
+      "localAddr": "::",
+      "localPort": 5353,
+      "pid": {
+        "value": 215
+      },
+      "uid": {
+        "value": 65
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287367923,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796287215114
+        },
+        "image": {
+          "value": "/sbin/launchd"
+        }
+      },
+      {
+        "pid": 215,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796287222059
+        },
+        "image": {
+          "value": "/usr/sbin/mDNSResponder"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 215,
+      "startedMs": {
+        "value": 1796287222059
+      },
+      "name": {
+        "value": "mDNSResponder"
+      },
+      "exe": {
+        "value": "/usr/sbin/mDNSResponder"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "_mdnsresponder"
+      },
+      "cwd": {
+        "unavailable": "needs_root"
+      }
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796287215114
+      },
+      "name": {
+        "value": "launchd"
+      },
+      "exe": {
+        "value": "/sbin/launchd"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

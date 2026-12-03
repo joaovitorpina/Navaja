@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8766-root-listener.json
+---
+Port 8766 (TCP) is held by a process of uid 0 that can't be named (needs root)
+  started from  unavailable (needs root)
+  launched by   unavailable (needs root)
+  command       unavailable (needs root)
+
+To free it:  pd kill 8766, as root

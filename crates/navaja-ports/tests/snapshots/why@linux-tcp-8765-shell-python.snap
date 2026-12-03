@@ -1,0 +1,11 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-8765-shell-python.json
+---
+Port 8765 (TCP) is held by python3.12 (PID 3805), running 4s
+  started from  ~/work/Navaja/Navaja
+  launched by   ... > Runner.Worker > bash > bash > python3.12
+  command       python3 <redacted> <redacted> <redacted> <redacted> <redacted> <redacted> <redacted>
+  systemd unit  hosted-compute-agent.service
+
+To free it:  systemctl stop hosted-compute-agent.service

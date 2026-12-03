@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Repository tasks: cargo xtask check | acl | bindings | tool-gate | licenses | icons"
+description = "Repository tasks: cargo xtask check | acl | bindings | tool-gate | licenses | icons | capture-ports"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 anyhow = "1.0.104"
 cargo_metadata = "0.23.1"
+# capture-ports gathers one port's facts on this machine (src/capture_ports.rs).
+navaja-ports = { path = "../crates/navaja-ports" }
 # Reads the macOS template tray icon in `icons` to check it is black plus
 # alpha; the version Cargo.lock already holds.
 png = "0.18.1"

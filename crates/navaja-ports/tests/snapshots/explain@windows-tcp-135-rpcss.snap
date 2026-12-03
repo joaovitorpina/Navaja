@@ -1,0 +1,73 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-135-rpcss.json
+---
+{
+  "port": 135,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 1068
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "svchost.exe"
+    },
+    "user": {
+      "value": "NT AUTHORITY\\NETWORK SERVICE"
+    },
+    "startedMs": {
+      "value": 1796286688131
+    },
+    "uptimeMs": {
+      "value": 382149
+    },
+    "cwd": {
+      "value": "C:\\Windows\\system32"
+    },
+    "command": {
+      "value": [
+        "C:\\Windows\\system32\\svchost.exe",
+        "<redacted>",
+        "<redacted>",
+        "<redacted>"
+      ]
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 848,
+            "name": {
+              "value": "wininit.exe"
+            }
+          },
+          {
+            "pid": 940,
+            "name": {
+              "value": "services.exe"
+            }
+          },
+          {
+            "pid": 1068,
+            "name": {
+              "value": "svchost.exe"
+            }
+          }
+        ],
+        "end": {
+          "kind": "parent_gone",
+          "ppid": 712
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "kill"
+  }
+}

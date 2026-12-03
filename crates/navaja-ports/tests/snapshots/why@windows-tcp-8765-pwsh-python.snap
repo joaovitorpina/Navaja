@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-8765-pwsh-python.json
+---
+Port 8765 (TCP) is held by python.exe (PID 2896), running 1s
+  started from  D:\a\Navaja\Navaja
+  launched by   ... > Runner.Worker.exe > pwsh.exe > pwsh.exe > python.exe
+  command       C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe <redacted> <redacted> <redacted> <redacted> <redacted> <redacted> <redacted>
+
+To free it:  pd kill 8765

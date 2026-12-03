@@ -1,0 +1,240 @@
+{
+  "port": 8767,
+  "proto": "udp",
+  "nowMs": 1796287035109,
+  "sockets": [
+    {
+      "proto": "udp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 8767,
+      "pid": {
+        "value": 3803
+      },
+      "uid": {
+        "value": 1001
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287035108,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796286934080
+        },
+        "image": {
+          "unavailable": "needs_root"
+        }
+      },
+      {
+        "pid": 1927,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796286967450
+        },
+        "image": {
+          "value": "/opt/hca/hosted-compute-agent"
+        }
+      },
+      {
+        "pid": 1990,
+        "ppid": 1927,
+        "startedMs": {
+          "value": 1796286992100
+        },
+        "image": {
+          "value": "~/actions-runner/cached/2.338.2/bin/Runner.Listener"
+        }
+      },
+      {
+        "pid": 2010,
+        "ppid": 1990,
+        "startedMs": {
+          "value": 1796286993390
+        },
+        "image": {
+          "value": "~/actions-runner/cached/2.338.2/bin/Runner.Worker"
+        }
+      },
+      {
+        "pid": 3800,
+        "ppid": 2010,
+        "startedMs": {
+          "value": 1796287030970
+        },
+        "image": {
+          "value": "/usr/bin/bash"
+        }
+      },
+      {
+        "pid": 3803,
+        "ppid": 3800,
+        "startedMs": {
+          "value": 1796287030970
+        },
+        "image": {
+          "value": "/usr/bin/python3.12"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 3803,
+      "startedMs": {
+        "value": 1796287030970
+      },
+      "name": {
+        "value": "python3.12"
+      },
+      "exe": {
+        "value": "/usr/bin/python3.12"
+      },
+      "cmdline": {
+        "value": [
+          "python3",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": {
+        "value": "~/work/Navaja/Navaja"
+      }
+    },
+    {
+      "pid": 3800,
+      "startedMs": {
+        "value": 1796287030970
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/usr/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "/usr/bin/bash",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2010,
+      "startedMs": {
+        "value": 1796286993390
+      },
+      "name": {
+        "value": "Runner.Worker"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/2.338.2/bin/Runner.Worker"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/2.338.2/bin/Runner.Worker",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1990,
+      "startedMs": {
+        "value": 1796286992100
+      },
+      "name": {
+        "value": "Runner.Listener"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/2.338.2/bin/Runner.Listener"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/2.338.2/bin/Runner.Listener",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1927,
+      "startedMs": {
+        "value": 1796286967450
+      },
+      "name": {
+        "value": "hosted-compute-agent"
+      },
+      "exe": {
+        "value": "/opt/hca/hosted-compute-agent"
+      },
+      "cmdline": {
+        "value": [
+          "/opt/hca/hosted-compute-agent"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796286934080
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "unavailable": "needs_root"
+      },
+      "cmdline": {
+        "value": [
+          "/sbin/init"
+        ]
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": [
+    {
+      "kind": "systemd_unit",
+      "pid": 3803,
+      "unit": "hosted-compute-agent.service",
+      "scope": "system"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-445-system.json
+---
+{
+  "port": 445,
+  "proto": "tcp",
+  "holder": {
+    "pid": {
+      "value": 4
+    },
+    "uid": {
+      "unavailable": "not_supported"
+    },
+    "pidReused": false,
+    "name": {
+      "value": "System"
+    },
+    "user": {
+      "unavailable": "protected"
+    },
+    "startedMs": {
+      "value": 1796286677581
+    },
+    "uptimeMs": {
+      "value": 392715
+    },
+    "cwd": {
+      "unavailable": "protected"
+    },
+    "command": {
+      "unavailable": "protected"
+    },
+    "launchedBy": {
+      "value": {
+        "links": [
+          {
+            "pid": 4,
+            "name": {
+              "value": "System"
+            }
+          }
+        ],
+        "end": {
+          "kind": "no_parent"
+        }
+      }
+    },
+    "unit": null
+  },
+  "alsoHeldBy": [],
+  "fix": {
+    "kind": "unavailable",
+    "reason": "protected"
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "port": 8766,
+  "proto": "tcp",
+  "nowMs": 1796287367881,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "0.0.0.0",
+      "localPort": 8766,
+      "pid": {
+        "value": 2543
+      },
+      "uid": {
+        "value": 0
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287367879,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1796287215114
+        },
+        "image": {
+          "value": "/sbin/launchd"
+        }
+      },
+      {
+        "pid": 1000,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1796287290670
+        },
+        "image": {
+          "value": "/bin/bash"
+        }
+      },
+      {
+        "pid": 1011,
+        "ppid": 1000,
+        "startedMs": {
+          "value": 1796287290775
+        },
+        "image": {
+          "value": "/opt/hca/hosted-compute-agent"
+        }
+      },
+      {
+        "pid": 1026,
+        "ppid": 1011,
+        "startedMs": {
+          "value": 1796287291906
+        },
+        "image": {
+          "value": "~/actions-runner/cached/bin/Runner.Listener"
+        }
+      },
+      {
+        "pid": 1037,
+        "ppid": 1026,
+        "startedMs": {
+          "value": 1796287294860
+        },
+        "image": {
+          "value": "~/actions-runner/cached/bin/Runner.Worker"
+        }
+      },
+      {
+        "pid": 2537,
+        "ppid": 1037,
+        "startedMs": {
+          "value": 1796287363714
+        },
+        "image": {
+          "value": "/bin/bash"
+        }
+      },
+      {
+        "pid": 2539,
+        "ppid": 2537,
+        "startedMs": {
+          "value": 1796287363808
+        },
+        "image": {
+          "value": "/usr/bin/sudo"
+        }
+      },
+      {
+        "pid": 2543,
+        "ppid": 2539,
+        "startedMs": {
+          "value": 1796287363871
+        },
+        "image": {
+          "value": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 2543,
+      "startedMs": {
+        "value": 1796287363871
+      },
+      "name": {
+        "value": "Python"
+      },
+      "exe": {
+        "value": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": {
+        "unavailable": "needs_root"
+      }
+    },
+    {
+      "pid": 2539,
+      "startedMs": {
+        "value": 1796287363808
+      },
+      "name": {
+        "value": "sudo"
+      },
+      "exe": {
+        "value": "/usr/bin/sudo"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2537,
+      "startedMs": {
+        "value": 1796287363714
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "/bin/bash",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1037,
+      "startedMs": {
+        "value": 1796287294860
+      },
+      "name": {
+        "value": "Runner.Worker"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/bin/Runner.Worker"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/bin/Runner.Worker",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1026,
+      "startedMs": {
+        "value": 1796287291906
+      },
+      "name": {
+        "value": "Runner.Listener"
+      },
+      "exe": {
+        "value": "~/actions-runner/cached/bin/Runner.Listener"
+      },
+      "cmdline": {
+        "value": [
+          "~/actions-runner/cached/bin/Runner.Listener",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1011,
+      "startedMs": {
+        "value": 1796287290775
+      },
+      "name": {
+        "value": "hosted-compute-agent"
+      },
+      "exe": {
+        "value": "/opt/hca/hosted-compute-agent"
+      },
+      "cmdline": {
+        "value": [
+          "/opt/hca/hosted-compute-agent"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1000,
+      "startedMs": {
+        "value": 1796287290670
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "value": "/bin/bash"
+      },
+      "cmdline": {
+        "value": [
+          "/bin/bash",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1796287215114
+      },
+      "name": {
+        "value": "launchd"
+      },
+      "exe": {
+        "value": "/sbin/launchd"
+      },
+      "cmdline": {
+        "unavailable": "needs_root"
+      },
+      "user": {
+        "value": "root"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

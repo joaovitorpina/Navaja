@@ -1,0 +1,10 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-445-system.json
+---
+Port 445 (TCP) is held by System (PID 4), running 6m 32s
+  started from  unavailable (protected process)
+  launched by   nothing (no parent process)
+  command       unavailable (protected process)
+
+To free it:  not possible from here (protected process)

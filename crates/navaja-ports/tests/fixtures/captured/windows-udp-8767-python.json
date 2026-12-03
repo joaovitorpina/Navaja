@@ -1,0 +1,305 @@
+{
+  "port": 8767,
+  "proto": "udp",
+  "nowMs": 1796287070264,
+  "sockets": [
+    {
+      "proto": "udp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 8767,
+      "pid": {
+        "value": 7944
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1796287069449
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1796287070263,
+    "rows": [
+      {
+        "pid": 712,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796286687923
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      },
+      {
+        "pid": 848,
+        "ppid": 712,
+        "startedMs": {
+          "value": 1796286685566
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\wininit.exe"
+        }
+      },
+      {
+        "pid": 940,
+        "ppid": 848,
+        "startedMs": {
+          "value": 1796286686006
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\services.exe"
+        }
+      },
+      {
+        "pid": 2564,
+        "ppid": 940,
+        "startedMs": {
+          "value": 1796286689617
+        },
+        "image": {
+          "value": "C:\\Windows\\System32\\svchost.exe"
+        }
+      },
+      {
+        "pid": 3584,
+        "ppid": 8064,
+        "startedMs": {
+          "value": 1796287068195
+        },
+        "image": {
+          "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+        }
+      },
+      {
+        "pid": 6460,
+        "ppid": 10016,
+        "startedMs": {
+          "value": 1796286992028
+        },
+        "image": {
+          "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe"
+        }
+      },
+      {
+        "pid": 7944,
+        "ppid": 3584,
+        "startedMs": {
+          "value": 1796287068562
+        },
+        "image": {
+          "value": "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe"
+        }
+      },
+      {
+        "pid": 8064,
+        "ppid": 6460,
+        "startedMs": {
+          "value": 1796286993781
+        },
+        "image": {
+          "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe"
+        }
+      },
+      {
+        "pid": 10016,
+        "ppid": 2564,
+        "startedMs": {
+          "value": 1796286773710
+        },
+        "image": {
+          "value": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 7944,
+      "startedMs": {
+        "value": 1796287068562
+      },
+      "name": {
+        "value": "python.exe"
+      },
+      "exe": {
+        "value": "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\python.exe",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": {
+        "value": "D:\\a\\Navaja\\Navaja"
+      }
+    },
+    {
+      "pid": 3584,
+      "startedMs": {
+        "value": 1796287068195
+      },
+      "name": {
+        "value": "pwsh.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\PowerShell\\7\\pwsh.EXE",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 8064,
+      "startedMs": {
+        "value": 1796286993781
+      },
+      "name": {
+        "value": "Runner.Worker.exe"
+      },
+      "exe": {
+        "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Worker.exe",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 6460,
+      "startedMs": {
+        "value": 1796286992028
+      },
+      "name": {
+        "value": "Runner.Listener.exe"
+      },
+      "exe": {
+        "value": "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\actions-runner\\cached\\2.338.2\\bin\\Runner.Listener.exe",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 10016,
+      "startedMs": {
+        "value": 1796286773710
+      },
+      "name": {
+        "value": "hosted-compute-agent"
+      },
+      "exe": {
+        "value": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+        ]
+      },
+      "user": {
+        "value": "HOST\\user"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2564,
+      "startedMs": {
+        "value": 1796286689617
+      },
+      "name": {
+        "value": "svchost.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\svchost.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\svchost.exe",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>",
+          "<redacted>"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 940,
+      "startedMs": {
+        "value": 1796286686006
+      },
+      "name": {
+        "value": "services.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\services.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Windows\\system32\\services.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 848,
+      "startedMs": {
+        "value": 1796286685566
+      },
+      "name": {
+        "value": "wininit.exe"
+      },
+      "exe": {
+        "value": "C:\\Windows\\System32\\wininit.exe"
+      },
+      "cmdline": {
+        "value": [
+          "wininit.exe"
+        ]
+      },
+      "user": {
+        "value": "NT AUTHORITY\\SYSTEM"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

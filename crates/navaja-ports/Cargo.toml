@@ -51,6 +51,12 @@ windows-sys = { version = "0.61", features = [
 [lints]
 workspace = true
 
+[dev-dependencies]
+# Snapshots of `explain` and `why_text` over the fixtures `cargo xtask
+# capture-ports` writes (tests/snapshots.rs). `json` for the explanation;
+# without `colors`, so no console crate.
+insta = { version = "1.49.0", default-features = false, features = ["json"] }
+
 # Spike S4.1's throwaway probe only (tests/s4_1_probe.rs); deleted with it.
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
