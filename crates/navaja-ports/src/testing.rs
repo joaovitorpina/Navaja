@@ -41,6 +41,10 @@ pub struct FakePlatform {
     pub delivered: Mutex<Vec<Signalled>>,
     /// PIDs a delivered signal ended: gone from the table and the sockets.
     pub ended: Mutex<HashSet<u32>>,
+    /// How many [`Platform::sockets`] reads, once a signal has ended a
+    /// process, still list the ended processes' sockets, as Windows does
+    /// for a moment after `TerminateProcess`.
+    pub lingering_reads: AtomicUsize,
 }
 
 impl FakePlatform {
@@ -87,11 +91,23 @@ impl Platform for FakePlatform {
         if let Some(e) = self.sockets_error {
             return Err(e);
         }
+        let any_ended = !self
+            .ended
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty();
+        let lingers = any_ended && {
+            let left = self.lingering_reads.load(Ordering::SeqCst);
+            if left > 0 {
+                self.lingering_reads.store(left - 1, Ordering::SeqCst);
+            }
+            left > 0
+        };
         Ok(self
             .sockets
             .iter()
             .filter(|s| q.wants(s.proto) && q.port.is_none_or(|p| p == s.local_port))
-            .filter(|s| s.pid.value().is_none_or(|&pid| !self.ended(pid)))
+            .filter(|s| lingers || s.pid.value().is_none_or(|&pid| !self.ended(pid)))
             .cloned()
             .collect())
     }

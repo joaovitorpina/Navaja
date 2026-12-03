@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Spike S4.3a (docs/spikes.md, S4.3), on Linux and macOS: for each common
 # supervisor, does `explain` choose the topmost socket holder (R, which the
-# kill takes) and name the supervisor above it? spikes.yml's s4-3 job runs
-# it; S4.3b (#89) extends it with the kill.
+# kill takes) and name the supervisor above it? And S4.3b (#89): does the
+# kill free the port and leave every ancestor alive, and which supervisors
+# start the server again? spikes.yml's s4-3 job runs it.
 #
 # Each row starts one supervised server on 127.0.0.1, waits until it
 # listens, captures the port with `cargo xtask capture-ports --name
@@ -10,7 +11,8 @@
 # them is secret), and stops it again. The rows: nodemon, `node --watch`,
 # dotnet watch, watchexec, uvicorn --reload, pm2 in fork mode and in cluster
 # mode, and on Linux a systemd system unit (systemd-run) and a user unit
-# (systemd-run --user), plus two controls with no supervisor: the same
+# (systemd-run --user), a user unit whose holder runs under `sh` in the
+# unit (S4.3b), plus two controls with no supervisor: the same
 # shell-started Python listeners (TCP and UDP) as #85's fixtures, captured
 # with their arguments redacted. The servers (s4-3-server.js, s4-3-app.py,
 # s4-3-Program.cs) write their own PID once they listen.
@@ -22,13 +24,21 @@
 # crates/navaja-ports/tests/s4_3_check.rs, runs `explain` on each fixture and
 # compares (its doc comment has the rule).
 #
+# S4.3b: right after each capture, the #[ignore]d test s4_3b_kill (same
+# file) plans the kill with plan_kill and carries it out with kill, as
+# Navaja would, then watches the port and R's ancestors for 10 s. It kills
+# only the tree this job started on that port. A unit whose holder heads it
+# is refused (systemd_unit); the job then stops the unit and checks the
+# port. s4_3b_table writes the table.
+#
 # Supervisors are installed at pinned versions: nodemon and pm2 from npm,
 # uvicorn from PyPI, watchexec from its GitHub release, checked against the
 # SHA-256 in the release's SHA256SUMS first. dotnet is the runner's own SDK,
 # whose version goes in os.txt.
 #
 # Results go to $S4_3_DIR (default $RUNNER_TEMP/s4-3): rows.tsv, the
-# check's JSON, Markdown table and why texts, os.txt, and each server's log.
+# check's JSON, Markdown table and why texts, S4.3b's kills.jsonl, stops.tsv
+# and Markdown table, os.txt, and each server's log.
 # The fixtures go to crates/navaja-ports/tests/fixtures/captured/.
 # Exit status: 0 when the check wrote its results, 1 otherwise. A row that
 # fails is a result for the spike, not a failed job.
@@ -65,6 +75,8 @@ mkdir -p "$WORK"/srv "$WORK"/py "$WORK"/pid "$WORK"/log
 cp scripts/spikes/s4-3-server.js "$WORK/srv/server.js"
 cp scripts/spikes/s4-3-app.py "$WORK/py/app.py"
 : > "$OUT/rows.tsv"
+: > "$OUT/kills.jsonl"
+: > "$OUT/stops.tsv"
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
@@ -175,6 +187,31 @@ stop_tree() { # pid...
   kill -KILL "${all[@]}" 2>/dev/null || true
 }
 
+# S4.3b: plans and carries out the kill of a row's port through navaja-ports,
+# then watches it for 10 s (s4_3b_kill's doc comment has the rule).
+kill_row() { # label proto port supervisor_pid|- shell_pid|- kill|systemd_unit
+  echo "-- kill $1: holders before $(holders "$2" "$3")"
+  S4_3B_ROW=$1 S4_3B_PROTO=$2 S4_3B_PORT=$3 S4_3B_SUPERVISOR=$4 S4_3B_SHELL=$5 \
+    S4_3B_EXPECT=$6 S4_3B_OUT=$OUT/kills.jsonl \
+    cargo test -p navaja-ports --test s4_3_check --locked -q -- --ignored --exact s4_3b_kill --nocapture ||
+    echo "::warning::$1: the kill check failed to run"
+  tail -n 1 "$OUT/kills.jsonl"
+  echo "-- kill $1: holders after $(holders "$2" "$3")"
+}
+
+# S4.3b: stops a refused unit and records whether its port is free.
+stop_unit() { # label tcp|udp port command...
+  local label=$1 proto=$2 port=$3 freed=no
+  shift 3
+  "$@" || true
+  for _ in $(seq 1 20); do
+    if [ -z "$(holders "$proto" "$port")" ]; then freed=yes; break; fi
+    sleep 0.25
+  done
+  printf '%s\t%s\n' "$label" "$freed" >> "$OUT/stops.tsv"
+  echo "-- $label: port free after the unit's stop: $freed"
+}
+
 # Captures a row and writes its line for the check.
 # row label proto port server_pid supervisor_pid holder fix unit note [args]
 row() {
@@ -216,6 +253,7 @@ env $(srv_env 47301 nodemon) node "$NODEMON" --watch "$WORK/srv" "$WORK/srv/serv
 sup=$!
 if wait_ready tcp 47301 "$WORK/pid/nodemon"; then
   row nodemon tcp 47301 "$(cat "$WORK/pid/nodemon")" "$sup" server kill - "nodemon $NODEMON_VERSION"
+  kill_row nodemon tcp 47301 "$sup" $$ kill
 else not_ready nodemon; fi
 stop_tree "$sup"
 
@@ -225,6 +263,7 @@ echo "== node --watch"
 sup=$!
 if wait_ready tcp 47302 "$WORK/pid/node-watch"; then
   row node-watch tcp 47302 "$(cat "$WORK/pid/node-watch")" "$sup" server kill - "node $(node --version)"
+  kill_row node-watch tcp 47302 "$sup" $$ kill
 else not_ready node-watch; fi
 stop_tree "$sup"
 
@@ -235,8 +274,9 @@ if [ "$HAVE_DOTNET" = 1 ]; then
   sup=$!
   if wait_ready tcp 47303 "$WORK/pid/dotnet-watch"; then
     server=$(cat "$WORK/pid/dotnet-watch")
-    watch=$(ancestor_matching "$server" 'dotnet-watch' || echo 0) # 0: not found, so the row fails
+    watch=$(ancestor_matching "$server" 'dotnet-watch\.dll' || echo 0) # 0: not found, so the row fails
     row dotnet-watch tcp 47303 "$server" "$watch" server kill - "dotnet sdk $(dotnet --version)"
+    kill_row dotnet-watch tcp 47303 "$watch" $$ kill
   else not_ready dotnet-watch; fi
   stop_tree "$sup"
 else
@@ -249,6 +289,7 @@ echo "== watchexec"
 sup=$!
 if wait_ready tcp 47304 "$WORK/pid/watchexec"; then
   row watchexec tcp 47304 "$(cat "$WORK/pid/watchexec")" "$sup" server kill - "watchexec $WATCHEXEC_VERSION, its default shell"
+  kill_row watchexec tcp 47304 "$sup" $$ kill
 else not_ready watchexec; fi
 stop_tree "$sup"
 
@@ -261,6 +302,7 @@ echo "== uvicorn --reload"
 sup=$!
 if wait_ready tcp 47305 "$WORK/pid/uvicorn"; then
   row uvicorn tcp 47305 "$(cat "$WORK/pid/uvicorn")" "$sup" supervisor kill - "uvicorn $UVICORN_VERSION, the reloader holds the socket"
+  kill_row uvicorn tcp 47305 "$sup" $$ kill
 else not_ready uvicorn; fi
 stop_tree "$sup"
 
@@ -270,6 +312,7 @@ env $(srv_env 47306 pm2) node "$PM2" start "$WORK/srv/server.js" --name s43-fork
   > "$WORK/log/pm2.log" 2>&1 || true
 if wait_ready tcp 47306 "$WORK/pid/pm2"; then
   row pm2 tcp 47306 "$(cat "$WORK/pid/pm2")" "$(cat "$PM2_HOME/pm2.pid")" server kill - "pm2 $PM2_VERSION, fork mode (its default)"
+  kill_row pm2 tcp 47306 "$(cat "$PM2_HOME/pm2.pid")" - kill
 else not_ready pm2; fi
 node "$PM2" delete s43-fork >> "$WORK/log/pm2.log" 2>&1 || true
 
@@ -279,6 +322,7 @@ env $(srv_env 47307 pm2-cluster) node "$PM2" start "$WORK/srv/server.js" --name 
   >> "$WORK/log/pm2.log" 2>&1 || true
 if wait_ready tcp 47307 "$WORK/pid/pm2-cluster"; then
   row pm2-cluster tcp 47307 "$(cat "$WORK/pid/pm2-cluster")" "$(cat "$PM2_HOME/pm2.pid")" supervisor kill - "pm2 $PM2_VERSION, cluster mode (-i 2)"
+  kill_row pm2-cluster tcp 47307 "$(cat "$PM2_HOME/pm2.pid")" - kill
 else not_ready pm2-cluster; fi
 node "$PM2" kill >> "$WORK/log/pm2.log" 2>&1 || true
 unset PM2_HOME
@@ -293,6 +337,8 @@ elif [ "$OS" = Linux ]; then
     "$(command -v node)" "$WORK/srv/server.js" > "$WORK/log/systemd.log" 2>&1 || true
   if wait_ready tcp 47308 "$WORK/pid/systemd"; then
     row systemd tcp 47308 "$(cat "$WORK/pid/systemd")" - server stop_unit navaja-s4-3.service "systemd-run, Restart=always"
+    kill_row systemd tcp 47308 1 - systemd_unit
+    stop_unit systemd tcp 47308 sudo systemctl stop navaja-s4-3.service
   else not_ready systemd; fi
   sudo systemctl stop navaja-s4-3.service 2>/dev/null || true
 
@@ -307,8 +353,28 @@ elif [ "$OS" = Linux ]; then
     "$(command -v node)" "$WORK/srv/server.js" > "$WORK/log/systemd-user.log" 2>&1 || true
   if wait_ready tcp 47309 "$WORK/pid/systemd-user"; then
     row systemd-user tcp 47309 "$(cat "$WORK/pid/systemd-user")" - server stop_unit navaja-s4-3-user.service "systemd-run --user, Restart=always"
+    manager=$(ps -o ppid= -p "$(cat "$WORK/pid/systemd-user")" | tr -d ' ')
+    kill_row systemd-user tcp 47309 "$manager" - systemd_unit
+    stop_unit systemd-user tcp 47309 systemctl --user stop navaja-s4-3-user.service
   else not_ready systemd-user; fi
   systemctl --user stop navaja-s4-3-user.service 2>/dev/null || true
+
+  echo "== systemd user unit, holder under sh (S4.3b)"
+  # The holder doesn't head its unit (its parent, sh, runs in it), so the
+  # plan kills it (ADR 0007); sh then exits and Restart=always starts the
+  # unit again. The user's systemd manager is the supervisor.
+  systemd-run --user --unit=navaja-s4-3-deep --property=Restart=always \
+    --working-directory="$WORK/srv" \
+    --setenv=S43_PORT=47310 --setenv=S43_PIDFILE="$WORK/pid/systemd-deep" \
+    /bin/sh -c "$(command -v node) server.js; true" > "$WORK/log/systemd-deep.log" 2>&1 || true
+  if wait_ready tcp 47310 "$WORK/pid/systemd-deep"; then
+    deep=$(cat "$WORK/pid/systemd-deep")
+    shpid=$(ps -o ppid= -p "$deep" | tr -d ' ')
+    manager=$(ps -o ppid= -p "$shpid" | tr -d ' ')
+    ps -o pid=,ppid=,args= -p "$deep,$shpid,$manager" || true
+    kill_row systemd-deep tcp 47310 "$manager" - kill
+  else not_ready systemd-deep; fi
+  systemctl --user stop navaja-s4-3-deep.service 2>/dev/null || true
 fi
 
 if [ "$OS" = Linux ]; then
@@ -323,6 +389,8 @@ if [ "$OS" = Linux ]; then
   if wait_ready tcp 8765 - && wait_ready udp 8767 -; then
     row shell-python tcp 8765 "$(holders tcp 8765)" - server kill - "control: python launched by the job's shell" redact
     row python udp 8767 "$(holders udp 8767)" - server kill - "control: a bound UDP socket" redact
+    kill_row shell-python tcp 8765 - $$ kill
+    kill_row python udp 8767 - $$ kill
   else not_ready controls; fi
   stop_tree "$ctl_tcp" "$ctl_udp"
   # #85's systemd-resolved fixture, captured again as root: a unit its
@@ -339,6 +407,11 @@ fi
 echo "== Checking explain on each capture"
 S4_3_ROWS=$OUT/rows.tsv S4_3_OUT=$OUT/s4-3-$RUST_OS.json \
   cargo test -p navaja-ports --test s4_3_check --locked -- --ignored --exact s4_3_check
+echo "== S4.3b: the kills"
+S4_3B_OUT=$OUT/kills.jsonl S4_3B_MD=$OUT/s4-3b-$RUST_OS.md S4_3B_STOPS=$OUT/stops.tsv \
+  cargo test -p navaja-ports --test s4_3_check --locked -q -- --ignored --exact s4_3b_table --nocapture ||
+  echo "::warning::S4.3b: the table wasn't written"
+cat "$OUT/s4-3b-$RUST_OS.md" 2>/dev/null || true
 cp "$WORK"/log/*.log "$OUT/" 2>/dev/null || true
 test -s "$OUT/s4-3-$RUST_OS.json"
 cat "$OUT/s4-3-$RUST_OS.md" "$OUT/s4-3-$RUST_OS-why.txt"

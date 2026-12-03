@@ -873,11 +873,18 @@ jobs:
   # (FIXTURE <path> <base64>) so they can be committed from the log, and go
   # to an artifact with the why texts. A row that fails is a result, not a
   # failed job.
+  # S4.3b (#89): after each capture, the check's s4_3b_kill test plans the
+  # kill and carries it out through navaja-ports, as Navaja would, then
+  # watches the port and R's ancestors for 10 s: is the port free, do the
+  # ancestors live, and does the supervisor start the server again? It
+  # kills only the tree the job started on that port. On Linux a third user
+  # unit runs its holder under `sh`, so the plan kills it and the unit
+  # restarts. Its table goes to the run summary too.
   # Lifetime: deleted once S4.3 is recorded in docs/spikes.md and S4.3b
   # decides how the restart is handled (issue #89), together with
   # scripts/spikes/s4-3* and crates/navaja-ports/tests/s4_3_check.rs.
   s4-3:
-    name: S4.3a supervisors (${{ matrix.os }})
+    name: S4.3 supervisors (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -924,6 +931,10 @@ jobs:
             echo
             if [ -f "$out/os.txt" ]; then sed 's/^/    /' "$out/os.txt"; echo; fi
             cat "$out"/s4-3-*.md 2>/dev/null || echo "The check wrote no table."
+            echo
+            echo "### S4.3b kills, ${{ matrix.os }}"
+            echo
+            cat "$out"/s4-3b-*.md 2>/dev/null || echo "The kill check wrote no table."
           } >> "$GITHUB_STEP_SUMMARY"
           git status --porcelain --untracked-files=all -- crates/navaja-ports/tests/fixtures/captured |
             sed 's/^...//' | while IFS= read -r f; do
