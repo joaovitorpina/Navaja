@@ -1,0 +1,183 @@
+{
+  "spike": "S4.1",
+  "os": "macos",
+  "vantage": "runner user",
+  "probe": {
+    "user": "runner",
+    "elevated": false
+  },
+  "taken_ms": 1796274296454,
+  "rows": [
+    {
+      "label": "same",
+      "class": "same user",
+      "port": 47101,
+      "expected_pid": 2642,
+      "asked_pid": 2642,
+      "owner": {
+        "result": {
+          "value": 2642
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2278
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274296205
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python",
+            "-c",
+            "import os, socket, sys, time\nos.chdir(sys.argv[2])\ns = socket.socket()\ns.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\ns.bind((\"127.0.0.1\", int(sys.argv[1])))\ns.listen()\ntime.sleep(1200)",
+            "47101",
+            "/tmp/s4-1/same",
+            "s4-1-same"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "/private/tmp/s4-1/same"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "runner"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "socket_fdinfo sizes seen: {792} (expected 792)"
+      ]
+    },
+    {
+      "label": "root",
+      "class": "root",
+      "port": 47102,
+      "expected_pid": 2651,
+      "asked_pid": 2651,
+      "owner": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "no readable process holds the listener; 230 refused PROC_PIDLISTFDS with EPERM",
+        "check": "reason"
+      },
+      "image": {
+        "result": {
+          "value": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2643
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274296245
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "sysctl KERN_PROCARGS2: Invalid argument (os error 22) (errno 22)",
+        "check": "reason"
+      },
+      "cwd": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "PROC_PIDVNODEPATHINFO: Operation not permitted (os error 1) (errno 1)",
+        "check": "reason"
+      },
+      "user": {
+        "result": {
+          "value": "root"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "socket_fdinfo sizes seen: {792} (expected 792); 230 processes refused PROC_PIDLISTFDS",
+        "owner unavailable: the other fields were asked of PID 2651, which the job saw with a privileged tool"
+      ]
+    },
+    {
+      "label": "other",
+      "class": "other user",
+      "port": 47103,
+      "expected_pid": 2649,
+      "asked_pid": 2649,
+      "owner": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "no readable process holds the listener; 230 refused PROC_PIDLISTFDS with EPERM",
+        "check": "reason"
+      },
+      "image": {
+        "result": {
+          "value": "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2644
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274296240
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "sysctl KERN_PROCARGS2: Invalid argument (os error 22) (errno 22)",
+        "check": "reason"
+      },
+      "cwd": {
+        "result": {
+          "unavailable": "needs_root"
+        },
+        "raw": "PROC_PIDVNODEPATHINFO: Operation not permitted (os error 1) (errno 1)",
+        "check": "reason"
+      },
+      "user": {
+        "result": {
+          "value": "s41other"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "socket_fdinfo sizes seen: {792} (expected 792); 230 processes refused PROC_PIDLISTFDS",
+        "owner unavailable: the other fields were asked of PID 2649, which the job saw with a privileged tool"
+      ]
+    }
+  ]
+}

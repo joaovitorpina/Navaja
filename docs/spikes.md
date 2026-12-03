@@ -631,10 +631,49 @@ Not a spike: one of M2a's exit criteria (roadmap M2a, Exit), checked the same wa
     - Linux and macOS (`scripts/spikes/s4-1.sh`): Python listeners on 127.0.0.1, each with a working directory of its own and a marker in its command line, as the runner user, as root (sudo) and as a second local user the script creates. The probe runs as the runner user, as Navaja runs, and again as root, which shows whether each `needs_root` is right.
     - Windows (`scripts/spikes/s4-1.ps1`, listeners from `s4-1-listener.ps1`): PowerShell 5.1 listeners as the runner's account (an administrator whose job runs elevated), as a standard local user the script creates (`Start-Process -Credential`), as SYSTEM (a scheduled task) and as a 32-bit (WOW64) PowerShell from SysWOW64, plus a listener a protected process already holds (wininit or services). The probe runs as the runner's account (elevated) and as the standard user (unelevated).
     - The job writes one table per run to the run summary and keeps the JSON as an artifact for 14 days. A cell that fails is a result, not a failed job; the job fails only when a probe run writes nothing.
-  - **Person's half, Windows 11 with UAC on:** a hosted runner can't give an ordinary user's UAC split token, so a person repeats the same-user rows (steps below).
+  - **Person's half, Windows 11 with UAC on:** a hosted runner can't give an ordinary user's UAC split token, so a person repeats the same-user rows (steps under Decision).
 - **PASS if:** every field returns a value or one classified reason (same user, elevated, other user, SYSTEM, PPL, WOW64), and every value is right (the PID, working directory, command line, image and user the job set up). BRIEF.md's expected Windows answer: a PEB read works for the user's own non-elevated processes, and "needs elevation" otherwise.
 - **FAIL then:** `NotSupported` for that class, recorded in an ADR (Rules).
-- **Result:** not run yet.
-- **Numbers and evidence:** not run yet.
-- **Decision:** pending.
+- **Result:** runner half PASS (2026-12-03) on all three OSes; the Windows 11 rows wait on a person's run (issue #76 stays open for them). The run of record is [47039678901](https://github.com/joaovitorpina/Navaja/actions/runs/47039678901), on `4c44f9c`. Every cell gave a value that matched what the job set up, or one classified reason; none was unclassified or wrong, and the root or elevated run turned every `needs_root` and `needs_elevation` into a value, so each reason was right. No class falls back to `NotSupported`, so S4.1 needs no ADR so far.
+- **Numbers and evidence:** the probe's JSON, one file per run, is in `crates/navaja-ports/tests/fixtures/s4-1/` (copied from the job logs). Runners: ubuntu-24.04 (image 20261122.23.1, Ubuntu 24.04.5, kernel 7.0.0-1020-azure, `ptrace_scope` 1), macos-26 (image 20261123.0526.1, macOS 26.7.2 (25G332), arm64, SIP disabled), windows-2025 (image 20261123.321.1, Windows Server 2025 Datacenter build 26100.33828, UAC `EnableLUA` 1). What Navaja would get, unprivileged ("value" means read and right):
+
+  | Linux, as the runner user | Owner | Image | Parent | Start | Command line | Working dir | User |
+  |---|---|---|---|---|---|---|---|
+  | Same user | value | value | value | value | value | value | value |
+  | Root | `needs_root` | `needs_root` | value | value | value | `needs_root` | value |
+  | Other user | `needs_root` | `needs_root` | value | value | value | `needs_root` | value |
+
+  | macOS, as the runner user | Owner | Image | Parent | Start | Command line | Working dir | User |
+  |---|---|---|---|---|---|---|---|
+  | Same user | value | value | value | value | value | value | value |
+  | Root | `needs_root` | value | value | value | `needs_root` | `needs_root` | value |
+  | Other user | `needs_root` | value | value | value | `needs_root` | `needs_root` | value |
+
+  | Windows, as a standard user (unelevated) | Owner | Image | Parent | Start | Command line | Working dir | User |
+  |---|---|---|---|---|---|---|---|
+  | Itself (standard user) | value | value | value | value | value | value | value |
+  | Another user, elevated (the runner's account) | value | value | value | value | `needs_elevation` | `needs_elevation` | value |
+  | Same, WOW64 (32-bit) | value | value | value | value | `needs_elevation` | `needs_elevation` | value |
+  | SYSTEM | value | `needs_elevation` | value | `needs_elevation` | `needs_elevation` | `needs_elevation` | `needs_elevation` |
+  | PPL (wininit.exe) | value | `needs_elevation` | value | `needs_elevation` | `needs_elevation` | `needs_elevation` | `needs_elevation` |
+
+  - **Root and elevated:** as root, every field of every row was a value on Linux and macOS. Elevated on Windows, every field of the runner, standard-user, SYSTEM and WOW64 rows was a value; the PPL's command line and working directory were `protected`, the rest values.
+  - **The owner:** Linux reads the socket's uid from `/proc/net/tcp` without privilege, even when the PID behind it can't be found (168 `fd` directories were unreadable as the runner user). macOS refused `PROC_PIDLISTFDS` for 230 processes as the runner user. Windows's TCP table gave the owner of every row, SYSTEM and PPL included, unelevated.
+  - **`ProcessCommandLineInformation`** (`NtQueryInformationProcess` with only `PROCESS_QUERY_LIMITED_INFORMATION`) returned the whole command line of the other user's elevated processes, the WOW64 one included, to the standard user, with the same length as the elevated read, where the PEB read needed elevation. Elevated, it also returned the PPL's command line (11 characters) where the PEB read was `protected`. For SYSTEM and the PPL, unelevated, even that handle is refused (`ERROR_ACCESS_DENIED`).
+  - **WOW64:** the 32-bit PEB holds the right working directory; the 64-bit PEB's `CurrentDirectory` reads `C:\Windows\`. Both hold the same command line. Each `RTL_USER_PROCESS_PARAMETERS` offset and length the probe read is in the JSON notes, for #79.
+  - **PPL from unelevated** can't be told from SYSTEM: both refuse even a limited handle, so both are `needs_elevation`. Elevating shows the PPL as `protected`.
+  - **`liCreateTimestamp`:** three listeners whose processes started up to 14 s apart show the same value to the millisecond, so it is not the moment each socket was bound.
+- **Decision:** the runner half is recorded; the rest waits on the Windows 11 rows.
+  - **No `NotSupported`:** every class gives a value or one reason on every runner, with the classification in Method as it stands, so #77, #78 and #81 map errors that way.
+  - **Linux (#77):** when the socket's owner needs root, the uid from `/proc/net/tcp` still gives the user.
+  - **Windows command line (#78, #79), my pick for the maintainer's review:** read it with `ProcessCommandLineInformation` first, which needs only a limited handle and reaches elevated and PPL processes the PEB read can't, and keep the PEB read for the working directory (and for the command line only where that call isn't available). #79's scope plans the PEB for both, so this narrows it.
+  - **WOW64 (#79):** the working directory comes from the 32-bit PEB.
+  - **Uptime (#78):** don't take a socket's age from `liCreateTimestamp` without checking it first; the process's start time (`GetProcessTimes`) is right on every row it reads.
+  - **BRIEF.md's question:** on windows-2025, a standard user reads its own process's working directory without elevation, and another user's elevated one needs elevation, as BRIEF.md expects. The case the question is really about, the same user's elevated process with UAC's split token, is the person's run; BRIEF.md's box is ticked once those rows are in.
+  - **The person's steps, Windows 11 with UAC on**, as an administrator account, in a checkout of this branch with Git and the Rust toolchain on `PATH`:
+    1. In a normal PowerShell (not "Run as administrator"), build the probe once first, since the listeners stop after 20 minutes: `cargo test -p navaja-ports --test s4_1_probe --no-run --locked`.
+    2. In that normal PowerShell: `powershell -ExecutionPolicy Bypass -File scripts\spikes\s4-1-person.ps1 -Step listen`. It starts a listener on port 47121.
+    3. Open a second PowerShell with "Run as administrator", go to the same checkout and run the same command. It starts the elevated listener on port 47122.
+    4. Back in the normal PowerShell: `... -Step probe`. It writes `windows11-person.json`, the `.md` table beside it and `windows11-person-os.txt` to `crates/navaja-ports/tests/fixtures/s4-1/`, with the machine's name, the account's name and the profile path replaced.
+    5. Run `... -Step stop` in both PowerShells, then commit the three files (or attach them to issue #76).
   - **The job's lifetime:** `spikes.yml`'s `s4-1` job is deleted once S4.1 is recorded here with the Windows 11 rows from a person's run (issue #76), together with `scripts/spikes/s4-1.sh`, `s4-1.ps1`, `s4-1-listener.ps1` and `s4-1-person.ps1`, the probe and its dev-dependencies.

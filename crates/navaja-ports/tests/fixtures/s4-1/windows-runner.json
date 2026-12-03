@@ -1,0 +1,300 @@
+{
+  "spike": "S4.1",
+  "os": "windows",
+  "vantage": "runner account (elevated)",
+  "probe": {
+    "user": "runnervmop6rv\\runneradmin",
+    "elevated": true
+  },
+  "taken_ms": 1796274271408,
+  "rows": [
+    {
+      "label": "runner",
+      "class": "runner account (elevated)",
+      "port": 47111,
+      "expected_pid": 8052,
+      "asked_pid": 8052,
+      "owner": {
+        "result": {
+          "value": 8052
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 9540
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274248438
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File C:\\s4-1\\listener.ps1 -Port 47111 -Dir C:\\s4-1\\runner -Marker s4-1-runner"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "C:\\s4-1\\runner\\"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "runnervmop6rv\\runneradmin"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "IPv4 row: PID 8052, liCreateTimestamp 1796274263813 ms",
+        "ProcessCommandLineInformation (QUERY_LIMITED): value, 173 chars",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x19ed8dcc6c0, field +0x70: Length 346, Buffer 0x19ed8dccd84",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x19ed8dcc6c0, field +0x38: Length 30, Buffer 0x19ef336b610"
+      ]
+    },
+    {
+      "label": "std",
+      "class": "standard user",
+      "port": 47112,
+      "expected_pid": 8584,
+      "asked_pid": 8584,
+      "owner": {
+        "result": {
+          "value": 8584
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 9540
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274262446
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File C:\\s4-1\\listener.ps1 -Port 47112 -Dir C:\\s4-1\\std -Marker s4-1-std"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "C:\\s4-1\\std\\"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "runnervmop6rv\\s41std"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "IPv4 row: PID 8584, liCreateTimestamp 1796274263813 ms",
+        "ProcessCommandLineInformation (QUERY_LIMITED): value, 167 chars",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x23dbf84c6c0, field +0x70: Length 334, Buffer 0x23dbf84cd84",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x23dbf84c6c0, field +0x38: Length 24, Buffer 0x23dbf84d140"
+      ]
+    },
+    {
+      "label": "system",
+      "class": "SYSTEM",
+      "port": 47113,
+      "expected_pid": 5976,
+      "asked_pid": 5976,
+      "owner": {
+        "result": {
+          "value": 5976
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2664
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274262749
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File C:\\s4-1\\listener.ps1 -Port 47113 -Dir C:\\s4-1\\system -Marker s4-1-system"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "C:\\s4-1\\system\\"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "NT AUTHORITY\\SYSTEM"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "IPv4 row: PID 5976, liCreateTimestamp 1796274263813 ms",
+        "ProcessCommandLineInformation (QUERY_LIMITED): value, 173 chars",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x1df90c0a330, field +0x70: Length 346, Buffer 0x1df90c0a9f4",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x1df90c0a330, field +0x38: Length 30, Buffer 0x1dfa9c055d0"
+      ]
+    },
+    {
+      "label": "wow64",
+      "class": "WOW64 (32-bit), runner account",
+      "port": 47114,
+      "expected_pid": 960,
+      "asked_pid": 960,
+      "owner": {
+        "result": {
+          "value": 960
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 9540
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274262804
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "\"C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File C:\\s4-1\\listener.ps1 -Port 47114 -Dir C:\\s4-1\\wow64 -Marker s4-1-wow64"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "C:\\s4-1\\wow64\\"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "runnervmop6rv\\runneradmin"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "IPv4 row: PID 960, liCreateTimestamp 1796274270678 ms",
+        "ProcessCommandLineInformation (QUERY_LIMITED): value, 171 chars",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x8ec1c0, field +0x70: Length 342, Buffer 0x8ec884",
+        "WOW64 target, 64-bit PEB's CommandLine: \"C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File C:\\s4-1\\listener.ps1 -Port 47114 -Dir C:\\s4-1\\wow64 -Marker s4-1-wow64",
+        "WOW64 32-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x2ccf5b8, field +0x40: Length 342, Buffer 0x2ccfaf8",
+        "64-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x8ec1c0, field +0x38: Length 22, Buffer 0x8ecbf0",
+        "WOW64 target, 64-bit PEB's CurrentDirectory: C:\\Windows\\",
+        "WOW64 32-bit PEB: RTL_USER_PROCESS_PARAMETERS at 0x2ccf5b8, field +0x24: Length 28, Buffer 0x2cd78b8"
+      ]
+    },
+    {
+      "label": "ppl",
+      "class": "PPL (wininit.exe)",
+      "port": 49665,
+      "expected_pid": 852,
+      "asked_pid": 852,
+      "owner": {
+        "result": {
+          "value": 852
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "C:\\Windows\\System32\\wininit.exe"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 716
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796273998312
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "unavailable": "protected"
+        },
+        "raw": "OpenProcess(QUERY_LIMITED | VM_READ): Win32 error 5",
+        "check": "reason"
+      },
+      "cwd": {
+        "result": {
+          "unavailable": "protected"
+        },
+        "raw": "OpenProcess(QUERY_LIMITED | VM_READ): Win32 error 5",
+        "check": "reason"
+      },
+      "user": {
+        "result": {
+          "value": "NT AUTHORITY\\SYSTEM"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "IPv4 row: PID 852, liCreateTimestamp 1796274000941 ms",
+        "ProcessCommandLineInformation (QUERY_LIMITED): value, 11 chars"
+      ]
+    }
+  ]
+}
+

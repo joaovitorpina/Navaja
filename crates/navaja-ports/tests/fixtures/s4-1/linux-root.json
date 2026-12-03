@@ -1,0 +1,189 @@
+{
+  "spike": "S4.1",
+  "os": "linux",
+  "vantage": "root",
+  "probe": {
+    "user": "root",
+    "elevated": true
+  },
+  "taken_ms": 1796274229990,
+  "rows": [
+    {
+      "label": "same",
+      "class": "same user",
+      "port": 47101,
+      "expected_pid": 2845,
+      "asked_pid": 2845,
+      "owner": {
+        "result": {
+          "value": 2845
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "/usr/bin/python3.12"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2545
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274229200
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "/usr/bin/python3.12",
+            "-c",
+            "import os, socket, sys, time\nos.chdir(sys.argv[2])\ns = socket.socket()\ns.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\ns.bind((\"127.0.0.1\", int(sys.argv[1])))\ns.listen()\ntime.sleep(1200)",
+            "47101",
+            "/tmp/s4-1/same",
+            "s4-1-same"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "/tmp/s4-1/same"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "runner"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "/proc/net/tcp: uid 1001 inode 17064"
+      ]
+    },
+    {
+      "label": "root",
+      "class": "root",
+      "port": 47102,
+      "expected_pid": 2854,
+      "asked_pid": 2854,
+      "owner": {
+        "result": {
+          "value": 2854
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "/usr/bin/python3.12"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2846
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274229200
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "/usr/bin/python3.12",
+            "-c",
+            "import os, socket, sys, time\nos.chdir(sys.argv[2])\ns = socket.socket()\ns.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\ns.bind((\"127.0.0.1\", int(sys.argv[1])))\ns.listen()\ntime.sleep(1200)",
+            "47102",
+            "/tmp/s4-1/root",
+            "s4-1-root"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "/tmp/s4-1/root"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "root"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "/proc/net/tcp: uid 0 inode 17411"
+      ]
+    },
+    {
+      "label": "other",
+      "class": "other user",
+      "port": 47103,
+      "expected_pid": 2855,
+      "asked_pid": 2855,
+      "owner": {
+        "result": {
+          "value": 2855
+        },
+        "check": "ok"
+      },
+      "image": {
+        "result": {
+          "value": "/usr/bin/python3.12"
+        },
+        "check": "ok"
+      },
+      "parent": {
+        "result": {
+          "value": 2847
+        },
+        "check": "ok"
+      },
+      "started_ms": {
+        "result": {
+          "value": 1796274229210
+        },
+        "check": "ok"
+      },
+      "cmdline": {
+        "result": {
+          "value": [
+            "/usr/bin/python3.12",
+            "-c",
+            "import os, socket, sys, time\nos.chdir(sys.argv[2])\ns = socket.socket()\ns.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\ns.bind((\"127.0.0.1\", int(sys.argv[1])))\ns.listen()\ntime.sleep(1200)",
+            "47103",
+            "/tmp/s4-1/other",
+            "s4-1-other"
+          ]
+        },
+        "check": "ok"
+      },
+      "cwd": {
+        "result": {
+          "value": "/tmp/s4-1/other"
+        },
+        "check": "ok"
+      },
+      "user": {
+        "result": {
+          "value": "s41other"
+        },
+        "check": "ok"
+      },
+      "notes": [
+        "/proc/net/tcp: uid 1002 inode 14075"
+      ]
+    }
+  ]
+}
