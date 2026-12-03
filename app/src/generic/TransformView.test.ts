@@ -1,6 +1,8 @@
+import { forEachDiagnostic } from '@codemirror/lint';
 import { EditorView } from '@codemirror/view';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Diagnostic } from '$bindings/Diagnostic';
 import type { RunEnvelope } from '$bindings/RunEnvelope';
 import type { ToolMeta } from '$bindings/ToolMeta';
 import type { TransformSpec } from '$bindings/TransformSpec';
@@ -44,6 +46,31 @@ function type(text: string) {
 function withSpec(spec: Partial<TransformSpec>, meta: Partial<ToolMeta> = {}) {
   const ui = { ...transformTool.ui, ...spec };
   return { meta: { ...transformTool, ...meta, ui }, spec: ui };
+}
+
+/** The JSON-like fixture with a Diagnostics output, as the JSON tool has. */
+const checked = withSpec({
+  outputs: [
+    ...transformTool.ui.outputs,
+    { key: 'problems', label: 'Problems', format: { kind: 'diagnostics' } },
+  ],
+});
+
+/** An error at `column` of line 1, as Rust sends it. */
+const problemAt = (column: number): Diagnostic => ({
+  severity: 'error',
+  code: 'tool.json.parse',
+  message: `Expected a value at ${column}`,
+  line: 1,
+  column,
+  details: null,
+});
+
+/** The editor's markers as [from, to, message]. */
+function markers() {
+  const found: [number, number, string][] = [];
+  forEachDiagnostic(editor().state, (d, from, to) => found.push([from, to, d.message]));
+  return found;
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -283,6 +310,76 @@ describe('TransformView', () => {
     await vi.waitFor(() => expect(runs(calls)).toHaveLength(1));
     expect(runs(calls)[0]?.cmd).toBe('run_tool_raw');
     await vi.waitFor(() => expect(document.activeElement).toBe(run));
+  });
+
+  describe('diagnostic markers', () => {
+    it('marks each result’s diagnostics in the editor, a new result replacing the last', async () => {
+      // Each run reports a problem at its input's last column.
+      mockApp({
+        runResult: (_index, args) => {
+          const input = (args.input as { input: string }).input;
+          return { ok: { result: null, summary: 'ran', problems: [problemAt(input.length)] } };
+        },
+      });
+      render(TransformView, checked);
+      const view = editor();
+
+      type('[1,');
+      await vi.waitFor(() => expect(markers()).toEqual([[2, 3, 'Expected a value at 3']]));
+      expect(screen.getByText('Expected a value at 3')).toBeTruthy();
+      await expectNoAxeViolations();
+
+      type(' 2,');
+      await vi.waitFor(() => expect(markers()).toEqual([[5, 6, 'Expected a value at 6']]));
+      // The same editor throughout: a result never rebuilds it.
+      expect(editor()).toBe(view);
+    });
+
+    it('clears the markers on an error, and when the input is emptied', async () => {
+      mockApp({
+        runResult: (index) =>
+          index === 0
+            ? { ok: { result: null, summary: 'ran', problems: [problemAt(1)] } }
+            : { err: { code: 'core.internal', message: 'boom', details: null } },
+      });
+      render(TransformView, checked);
+
+      type('x');
+      await vi.waitFor(() => expect(markers()).toHaveLength(1));
+      type('y');
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      await vi.waitFor(() => expect(markers()).toEqual([]));
+
+      mockApp({ runResult: { ok: { result: null, summary: 'ran', problems: [problemAt(1)] } } });
+      type('z');
+      await vi.waitFor(() => expect(markers()).toHaveLength(1));
+      const view = editor();
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length }, userEvent: 'delete' });
+      await vi.waitFor(() => expect(markers()).toEqual([]));
+    });
+
+    it('keeps the markers, moved with the edits, while a newer run is pending', async () => {
+      const deferred = deferredRuns();
+      mockApp({ runResult: deferred.answer });
+      render(TransformView, checked);
+
+      type('ab');
+      await vi.waitFor(() => expect(deferred.count()).toBe(1));
+      type('c');
+      // The first run's result comes back after the edit: it was for "ab".
+      deferred.resolve(0, { result: null, summary: 'first', problems: [problemAt(2)] });
+      expect(await screen.findByText('first')).toBeTruthy();
+      await settle();
+      expect(markers()).toEqual([]);
+
+      await vi.waitFor(() => expect(deferred.count()).toBe(2));
+      deferred.resolve(1, { result: null, summary: 'second', problems: [problemAt(2)] });
+      await vi.waitFor(() => expect(markers()).toEqual([[1, 2, 'Expected a value at 2']]));
+
+      editor().dispatch({ changes: { from: 0, insert: 'xy' }, userEvent: 'input.type' });
+      await vi.waitFor(() => expect(deferred.count()).toBe(3));
+      expect(markers()).toEqual([[3, 4, 'Expected a value at 2']]);
+    });
   });
 
   it('cancels a pending run when the view goes away', async () => {

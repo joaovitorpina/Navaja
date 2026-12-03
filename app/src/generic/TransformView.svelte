@@ -5,8 +5,9 @@
   // input is in the editor's language band (up to 1 MiB); larger input, or a
   // spec that isn't live, runs from Run (architecture §6). A destructive mode
   // runs only after ConfirmDialog, and never live (the registry keeps live
-  // specs free of them).
+  // specs free of them). Diagnostics outputs are marked in the editor too.
   import { onMount, untrack } from 'svelte';
+  import type { Diagnostic } from '$bindings/Diagnostic';
   import type { ToolError } from '$bindings/ToolError';
   import type { ToolMeta } from '$bindings/ToolMeta';
   import type { TransformSpec } from '$bindings/TransformSpec';
@@ -34,6 +35,8 @@
   let text = $state.raw('');
   let band = $state<Band>('language');
   let output = $state.raw<ToolOutput | null>(null);
+  // The shown result's diagnostics, with the input it ran on, for the editor.
+  let diagnostics = $state.raw<{ input: string; items: Diagnostic[] } | null>(null);
   let error = $state.raw<ToolError | null>(null);
   let running = $state(false);
   let form = $state<HTMLFormElement>();
@@ -52,6 +55,17 @@
   const actionLabel = $derived(t(`tool.${meta.id}.action.${mode}`, action?.label ?? mode));
   const destructive = $derived(action?.destructive ?? false);
   const live = $derived(spec.live && band === 'language' && !destructive);
+  const diagnosticKeys = $derived(
+    spec.outputs.filter((o) => o.format.kind === 'diagnostics').map((o) => o.key),
+  );
+
+  /** Every Diagnostics output's items, in the order the spec declares them. */
+  function diagnosticsOf(value: ToolOutput): Diagnostic[] {
+    return diagnosticKeys.flatMap((key) => {
+      const items = value[key];
+      return Array.isArray(items) ? (items as unknown as Diagnostic[]) : [];
+    });
+  }
 
   /** The current mode's option values, a plain snapshot (they are primitives). */
   function modeValues(): ToolInput {
@@ -76,11 +90,14 @@
         // The last result belongs to other input, so it goes with the error.
         error = result.error;
         output = null;
+        diagnostics = null;
       } else if (isToolOutput(result.value)) {
         output = result.value;
+        diagnostics = { input, items: diagnosticsOf(result.value) };
         error = null;
       } else {
         error = { code: 'core.ipc', message: 'malformed tool output', details: null };
+        diagnostics = null;
       }
     });
   }
@@ -125,6 +142,7 @@
         current = null;
         running = false;
         output = null;
+        diagnostics = null;
         error = null;
         return;
       }
@@ -186,6 +204,7 @@
       lang={spec.input.lang}
       placeholder={spec.input.placeholder}
       bind:band
+      {diagnostics}
       onchange={(next) => (text = next)}
       onrun={runNow}
     />
