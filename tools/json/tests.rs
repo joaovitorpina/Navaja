@@ -60,6 +60,21 @@ fn codes(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// S3.2's Decision (docs/spikes.md): live in every mode, with no live limit
+/// of the tool's own (the view keeps live runs in the editor's 1 MiB band),
+/// and nothing destructive, which a live spec may not have.
+#[test]
+fn transform_spec_follows_s3_2() {
+    use navaja_core::{Tool, UiSpec};
+    let meta = TOOL.meta();
+    let UiSpec::Transform(spec) = &meta.ui else {
+        panic!("JSON is a Transform tool");
+    };
+    assert!(spec.live, "S3.2 decided live formatting");
+    assert_eq!(spec.modes, ["format", "minify", "validate"]);
+    assert!(meta.actions.iter().all(|action| !action.destructive));
+}
+
 #[test]
 fn formats_with_each_indent() {
     let text = r#"{"a":[1,{"b":null}],"c":{},"d":[]}"#;
