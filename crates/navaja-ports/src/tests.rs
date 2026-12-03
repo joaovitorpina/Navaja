@@ -114,10 +114,10 @@ fn socket_query_defaults_to_tcp_on_every_port() {
     assert_eq!(q.port, None);
 }
 
-/// macOS and Windows stay stubs until #78 and #81; Linux has its own tests
-/// in `sys/linux/tests.rs` since #77.
+/// macOS stays a stub until #81; Linux and Windows have their own tests in
+/// `sys/linux/tests.rs` (#77) and `sys/windows/tests.rs` (#78).
 #[test]
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn native_platform_is_a_stub_until_its_issue() {
     let p = sys::native();
     let not_supported = PortsError::not_supported();
