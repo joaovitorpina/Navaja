@@ -63,13 +63,25 @@ jobs:
           $udp = Join-Path $env:RUNNER_TEMP 'udp.py'
           Set-Content -Path $udp -Value "import socket, time`ns = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)`ns.bind(('127.0.0.1', 8767))`ntime.sleep(600)"
           Start-Process python -ArgumentList $udp -WindowStyle Hidden
-          Start-Sleep -Seconds 6
+          foreach ($i in 1..60) {
+            if (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue) { break }
+            Start-Sleep -Seconds 1
+          }
           & $x capture-ports 8765 --name pwsh-python; if ($LASTEXITCODE) { Write-Output '::warning::8765 not captured' }
           & $x capture-ports 8767 --udp --name python; if ($LASTEXITCODE) { Write-Output '::warning::udp 8767 not captured' }
           & $x capture-ports 135 --name rpcss; if ($LASTEXITCODE) { Write-Output '::warning::135 not captured' }
           & $x capture-ports 445 --name system; if ($LASTEXITCODE) { Write-Output '::warning::445 not captured' }
           Get-ChildItem crates\navaja-ports\tests\fixtures\captured
           $global:LASTEXITCODE = 0
+
+      # The fixtures as one base64 line each, so they can be read from the
+      # job log where the artifact can't be downloaded.
+      - name: Print the fixtures
+        shell: bash
+        run: |
+          for f in crates/navaja-ports/tests/fixtures/captured/*.json; do
+            echo "FIXTURE $(basename "$f") $(base64 < "$f" | tr -d '\r\n')"
+          done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -182,7 +182,7 @@ This is the execution plan accepted with [ADR 0001](adr/0001-stack.md). The desi
 4. **S4.2**, then `sys/macos/`: libproc, plus `pcblist_n` or uid-only attribution, and `KERN_PROC_PID`.
 5. **gather, explain and render:**
    - golden tests from hand-written Facts;
-   - `xtask capture-ports`, which redacts arguments by default;
+   - `xtask capture-ports`, which redacts arguments (and the capturing account and its home) by default and writes `tests/fixtures/captured/` (#85);
    - insta snapshots on every OS.
 6. **S4.3a, then kill (architecture §7), then S4.3b.**
 7. **Copy commands and strings:** guarded elevation copy commands; Reason strings in `tools/ports/ui/i18n/en.ts`.
