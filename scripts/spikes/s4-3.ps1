@@ -13,6 +13,12 @@
 # then the check, the #[ignore]d test crates/navaja-ports/tests/s4_3_check.rs,
 # compares `explain` with the tree.
 #
+# S4.3b (#89): right after each capture, the #[ignore]d test s4_3b_kill in
+# the same file plans the kill with plan_kill and carries it out with kill,
+# as Navaja would (TerminateProcess), then watches the port and R's
+# ancestors for 10 s; s4_3b_table writes the table. It kills only the tree
+# this job started on that port.
+#
 # Results go to $env:S4_3_DIR (default $env:RUNNER_TEMP\s4-3), the fixtures
 # to crates\navaja-ports\tests\fixtures\captured\. Exit status: 0 when the
 # check wrote its results. A row that fails is a result, not a failed job.
@@ -47,6 +53,8 @@ Copy-Item "$repo\scripts\spikes\s4-3-server.js" "$work\srv\server.js"
 Copy-Item "$repo\scripts\spikes\s4-3-app.py" "$work\py\app.py"
 $rows = Join-Path $out 'rows.tsv'
 [IO.File]::WriteAllText($rows, '', $utf8)
+$kills = Join-Path $out 'kills.jsonl'
+[IO.File]::WriteAllText($kills, '', $utf8)
 
 function Check([string] $what) {
   if ($LASTEXITCODE -ne 0) { throw "$what failed ($LASTEXITCODE)" }
@@ -152,6 +160,26 @@ function Row([string] $label, [int] $port, [int] $server, $supervisor, [string] 
   [IO.File]::AppendAllText($rows, "$line`n", $utf8)
 }
 
+# S4.3b: plans and carries out the kill of a row's port through navaja-ports,
+# then watches it for 10 s (s4_3b_kill's doc comment has the rule).
+function KillRow([string] $label, [int] $port, $supervisor, $shell) {
+  Write-Host "-- kill ${label}: holders before $(Holders $port)"
+  $env:S4_3B_ROW = $label
+  $env:S4_3B_PROTO = 'tcp'
+  $env:S4_3B_PORT = [string] $port
+  $env:S4_3B_SUPERVISOR = if ($supervisor) { [string] $supervisor } else { '-' }
+  $env:S4_3B_SHELL = if ($shell) { [string] $shell } else { '-' }
+  $env:S4_3B_EXPECT = 'kill'
+  $env:S4_3B_OUT = $kills
+  cargo test -p navaja-ports --test s4_3_check --locked -q -- --ignored --exact s4_3b_kill --nocapture
+  if ($LASTEXITCODE -ne 0) {
+    Write-Output "::warning::${label}: the kill check failed to run"
+    $global:LASTEXITCODE = 0
+  }
+  Get-Content $kills -Tail 1
+  Write-Host "-- kill ${label}: holders after $(Holders $port)"
+}
+
 function NotReady([string] $label) {
   Write-Output "::warning::${label}: the server didn't listen in time"
   Get-ChildItem "$work\log\$label*" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ -TotalCount 200 }
@@ -172,6 +200,7 @@ SrvEnv 47301 'nodemon'
 $p = StartRow 'nodemon' 'node' @("`"$nodemon`"", '--watch', "`"$work\srv`"", "`"$work\srv\server.js`"") "$work\srv"
 if (WaitReady 47301 "$work\pid\nodemon") {
   Row 'nodemon' 47301 ([int] (Get-Content "$work\pid\nodemon")) $p.Id 'server' "nodemon $nodemonVersion"
+  KillRow 'nodemon' 47301 $p.Id $PID
 } else { NotReady 'nodemon' }
 StopTree $p.Id
 
@@ -180,6 +209,7 @@ SrvEnv 47302 'node-watch'
 $p = StartRow 'node-watch' 'node' @('--watch', 'server.js') "$work\srv"
 if (WaitReady 47302 "$work\pid\node-watch") {
   Row 'node-watch' 47302 ([int] (Get-Content "$work\pid\node-watch")) $p.Id 'server' "node $(node --version)"
+  KillRow 'node-watch' 47302 $p.Id $PID
 } else { NotReady 'node-watch' }
 StopTree $p.Id
 
@@ -189,7 +219,9 @@ if ($haveDotnet) {
   $p = StartRow 'dotnet-watch' 'dotnet' @('watch', 'run', '--non-interactive') "$work\dotnet"
   if (WaitReady 47303 "$work\pid\dotnet-watch") {
     $server = [int] (Get-Content "$work\pid\dotnet-watch")
-    Row 'dotnet-watch' 47303 $server (AncestorMatching $server 'dotnet-watch') 'server' "dotnet sdk $(dotnet --version)"
+    $watch = AncestorMatching $server 'dotnet-watch'
+    Row 'dotnet-watch' 47303 $server $watch 'server' "dotnet sdk $(dotnet --version)"
+    KillRow 'dotnet-watch' 47303 $watch $PID
   } else { NotReady 'dotnet-watch' }
   StopTree $p.Id
 } else {
@@ -201,6 +233,7 @@ SrvEnv 47304 'watchexec'
 $p = StartRow 'watchexec' $watchexec @('--restart', '--watch', "`"$work\srv`"", '--', 'node', 'server.js') "$work\srv"
 if (WaitReady 47304 "$work\pid\watchexec") {
   Row 'watchexec' 47304 ([int] (Get-Content "$work\pid\watchexec")) $p.Id 'server' "watchexec $watchexecVersion, its default shell"
+  KillRow 'watchexec' 47304 $p.Id $PID
 } else { NotReady 'watchexec' }
 StopTree $p.Id
 
@@ -212,7 +245,9 @@ SrvEnv 47305 'uvicorn'
 $p = StartRow 'uvicorn' "$work\venv\Scripts\uvicorn.exe" @('app:app', '--reload', '--reload-dir', "`"$work\py`"", '--host', '127.0.0.1', '--port', '47305', '--lifespan', 'off') "$work\py"
 if (WaitReady 47305 "$work\pid\uvicorn") {
   $server = [int] (Get-Content "$work\pid\uvicorn")
-  Row 'uvicorn' 47305 $server (AncestorMatching $server '--reload') 'supervisor' "uvicorn $uvicornVersion, the reloader holds the socket"
+  $reloader = AncestorMatching $server '--reload'
+  Row 'uvicorn' 47305 $server $reloader 'supervisor' "uvicorn $uvicornVersion, the reloader holds the socket"
+  KillRow 'uvicorn' 47305 $reloader $PID
 } else { NotReady 'uvicorn' }
 StopTree $p.Id
 
@@ -223,6 +258,7 @@ node $pm2 start "$work\srv\server.js" --name s43-fork *> "$work\log\pm2.log"
 $global:LASTEXITCODE = 0
 if (WaitReady 47306 "$work\pid\pm2") {
   Row 'pm2' 47306 ([int] (Get-Content "$work\pid\pm2")) ([int] (Get-Content "$env:PM2_HOME\pm2.pid")) 'server' "pm2 $pm2Version, fork mode (its default)"
+  KillRow 'pm2' 47306 ([int] (Get-Content "$env:PM2_HOME\pm2.pid")) $null
 } else { NotReady 'pm2' }
 node $pm2 delete s43-fork *>> "$work\log\pm2.log"
 
@@ -232,6 +268,7 @@ node $pm2 start "$work\srv\server.js" --name s43-cluster -i 2 *>> "$work\log\pm2
 $global:LASTEXITCODE = 0
 if (WaitReady 47307 "$work\pid\pm2-cluster") {
   Row 'pm2-cluster' 47307 ([int] (Get-Content "$work\pid\pm2-cluster")) ([int] (Get-Content "$env:PM2_HOME\pm2.pid")) 'supervisor' "pm2 $pm2Version, cluster mode (-i 2)"
+  KillRow 'pm2-cluster' 47307 ([int] (Get-Content "$env:PM2_HOME\pm2.pid")) $null
 } else { NotReady 'pm2-cluster' }
 node $pm2 kill *>> "$work\log\pm2.log"
 $global:LASTEXITCODE = 0
@@ -242,6 +279,15 @@ $env:S4_3_ROWS = $rows
 $env:S4_3_OUT = Join-Path $out 's4-3-windows.json'
 cargo test -p navaja-ports --test s4_3_check --locked -- --ignored --exact s4_3_check
 Check 'the check'
+Write-Host '== S4.3b: the kills'
+$env:S4_3B_OUT = $kills
+$env:S4_3B_MD = Join-Path $out 's4-3b-windows.md'
+cargo test -p navaja-ports --test s4_3_check --locked -q -- --ignored --exact s4_3b_table --nocapture
+if ($LASTEXITCODE -ne 0) {
+  Write-Output "::warning::S4.3b: the table wasn't written"
+  $global:LASTEXITCODE = 0
+}
+Get-Content $env:S4_3B_MD -ErrorAction SilentlyContinue
 Copy-Item "$work\log\*" $out -ErrorAction SilentlyContinue
 Get-Content (Join-Path $out 's4-3-windows.md'), (Join-Path $out 's4-3-windows-why.txt')
 if (-not (Test-Path $env:S4_3_OUT)) { throw 'the check wrote no results' }
