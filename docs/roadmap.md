@@ -173,7 +173,7 @@ This is the execution plan accepted with [ADR 0001](adr/0001-stack.md). The desi
 
 ### M4 · Port inspector (≈5 wk)
 
-1. **navaja-ports skeleton** (architecture §7). Its types reach the ports view only once `xtask bindings` exports the crate, which today exports `navaja-core` and the app crate (`CRATES` in `xtask/src/bindings.rs`). Adding it is a `host-change` PR, before the ports PR (found by PR #11's first tool).
+1. **navaja-ports skeleton** (architecture §7). Its types reach the ports view only once `xtask bindings` exports the crate (`CRATES` in `xtask/src/bindings.rs`), which it has since #75, a `host-change` PR before the ports PR (found by PR #11's first tool).
 2. **S4.1**, then `sys/linux/`:
    - `/proc/net` and fd inodes;
    - sockets that cannot be attributed are reported with their uid and PID `NeedsRoot`;

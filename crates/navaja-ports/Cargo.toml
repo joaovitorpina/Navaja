@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-# Derive TypeScript bindings (written to app/src/bindings by `cargo xtask bindings`, from #75).
+# Derive TypeScript bindings (written to app/src/bindings by `cargo xtask bindings`).
 ts = ["dep:ts-rs", "navaja-core/ts"]
 
 [dependencies]
