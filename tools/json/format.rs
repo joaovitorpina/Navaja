@@ -1,4 +1,5 @@
-//! The JSON tool's own tokenizer: format, minify or validate in one pass.
+//! The JSON tool's own tokenizer: minify or validate in one pass, format in
+//! two (it counts its result first, see `process`).
 //!
 //! - **Tokens as written:** strings and numbers are copied byte for byte, so
 //!   escapes, huge numbers and duplicate keys come back exactly as pasted.

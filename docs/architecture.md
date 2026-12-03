@@ -430,7 +430,7 @@ rustix provides signals and pidfd on Unix.
 | Tool | Crates | v1 behaviour |
 |---|---|---|
 | UUID | uuid 1.26 | v4 and v7, 1 to 10,000 at a time, four formats, upper-case option |
-| JSON | Own tokenizer, with serde_json as the test oracle | Format, minify and validate in one pass. Tokens are kept exactly as written. Errors give the line and UTF-16 column |
+| JSON | Own tokenizer, with serde_json as the test oracle | Minify and validate in one pass; format counts its result in a first pass, then writes it into a buffer of exactly that size, so the peak memory is the input plus the result ([S3.2](spikes.md#s32-json-at-scale), [ADR 0006](adr/0006-json-exact-buffer.md)). Tokens are kept exactly as written. Errors give the line and UTF-16 column |
 | Base64 | data-encoding | Standard or URL-safe alphabet, with or without padding. Decoding accepts any variant. Non-UTF-8 output is shown as Binary, with "Copy hex" |
 | URL | percent-encoding, form_urlencoded | Component and form encode and decode |
 | Hash | md-5, sha1, sha2 0.11 | MD5, SHA-1, SHA-256 and SHA-512 at once, in hex |

@@ -154,7 +154,7 @@ This is the execution plan accepted with [ADR 0001](adr/0001-stack.md). The desi
 1. **S3.1** failed on Windows ([ADR 0005](adr/0005-raw-ipc.md)): add `run_tool_raw` and a raw output tail (#187).
 2. **Editor:** CodeMirror and its thresholds, plus Code output with preview and "Copy all".
 3. **Views:** TransformView; KeyValue, Diagnostics and Binary outputs; ConfirmDialog in view-kit; Vitest and axe for each spec variant. Also F6 to cycle panes (architecture §6), cut from M2a.
-4. **JSON:** `tools/json/format.rs`, with proptest against serde_json and fixtures for deep nesting, duplicate keys, huge numbers, surrogates and a BOM. Then **S3.2**, then `mod.rs` and its end-to-end spec.
+4. **JSON:** `tools/json/format.rs`, with proptest against serde_json and fixtures for deep nesting, duplicate keys, huge numbers, surrogates and a BOM. Then **S3.2**, which failed on memory and passed after its fix: format counts its result, then writes it into a buffer of that size ([ADR 0006](adr/0006-json-exact-buffer.md)). Then `mod.rs` with live formatting and its end-to-end spec (#67).
 5. **`tools/base64`, `url`, `hash` and `jwt`:** one PR each, with **nothing under `app/`**.
 6. **Re-run S2.5.** Base64 becomes the worked example in `adding-a-tool.md`.
 7. **Option values,** before the text tools add Text options. PR #11's first tool found both:
