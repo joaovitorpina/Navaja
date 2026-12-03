@@ -25,3 +25,24 @@ pub use windows::WindowsPlatform as NativePlatform;
 pub fn native() -> NativePlatform {
     NativePlatform
 }
+
+/// This process's effective uid (Unix), which the kill plan compares with a
+/// holder's; `None` on Windows, which has no uid.
+#[cfg(target_os = "linux")]
+pub(crate) fn euid() -> Option<u32> {
+    Some(linux::euid())
+}
+
+/// This process's effective uid (Unix), which the kill plan compares with a
+/// holder's; `None` on Windows, which has no uid.
+#[cfg(target_os = "macos")]
+pub(crate) fn euid() -> Option<u32> {
+    Some(macos::euid())
+}
+
+/// This process's effective uid (Unix), which the kill plan compares with a
+/// holder's; `None` on Windows, which has no uid.
+#[cfg(target_os = "windows")]
+pub(crate) fn euid() -> Option<u32> {
+    None
+}

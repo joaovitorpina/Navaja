@@ -349,7 +349,7 @@ fn heads_unit(facts: &Facts, pid: u32, unit: &Unit) -> bool {
 }
 
 /// The process's name, or its image's file name from the table.
-fn name_of(facts: &Facts, pid: u32) -> Field<String> {
+pub(crate) fn name_of(facts: &Facts, pid: u32) -> Field<String> {
     let from_info = facts
         .processes
         .iter()
@@ -381,7 +381,7 @@ fn started_from_table(facts: &Facts, pid: u32) -> Field<i64> {
 }
 
 /// The last component of a Unix or Windows path.
-fn file_name(path: &str) -> &str {
+pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 

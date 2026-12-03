@@ -1,0 +1,51 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+{
+  "port": 47305,
+  "proto": "tcp",
+  "takenMs": 1796290448446,
+  "root": {
+    "pid": 4127,
+    "startedMs": 1796290447727
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4139,
+        "startedMs": 1796290448001
+      },
+      "parent": 4127,
+      "name": {
+        "value": "Python"
+      },
+      "role": "also_holds"
+    },
+    {
+      "id": {
+        "pid": 4127,
+        "startedMs": 1796290447727
+      },
+      "parent": null,
+      "name": {
+        "value": "Python"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 4127,
+      "name": {
+        "value": "Python"
+      },
+      "kind": "uvicorn",
+      "holds": true
+    }
+  ],
+  "unit": null,
+  "outside": []
+}

@@ -97,3 +97,8 @@ impl Platform for MacosPlatform {
         })
     }
 }
+
+/// This process's effective uid ([`crate::sys::euid`]).
+pub(crate) fn euid() -> u32 {
+    ffi::euid()
+}

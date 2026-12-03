@@ -1,0 +1,27 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/macos-tcp-8766-root-listener.json
+---
+{
+  "port": 8766,
+  "proto": "tcp",
+  "takenMs": 1796287367879,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "other_user",
+      "pid": 2543,
+      "uid": 0,
+      "reason": "needs_root"
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": [
+    {
+      "value": 2543
+    }
+  ]
+}

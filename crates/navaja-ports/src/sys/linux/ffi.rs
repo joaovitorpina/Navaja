@@ -13,6 +13,12 @@ use std::ptr;
 /// The largest buffer `user_name` grows to before giving up.
 const MAX_BUF: usize = 1 << 20;
 
+/// This process's effective uid.
+pub(super) fn euid() -> u32 {
+    // SAFETY: geteuid has no preconditions and cannot fail.
+    unsafe { libc::geteuid() }
+}
+
 /// The user name for `uid` from the system's user database (NSS included),
 /// or `None` when it has no entry.
 pub(super) fn user_name(uid: u32) -> Option<String> {

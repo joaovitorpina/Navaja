@@ -215,3 +215,8 @@ fn unit_members(dir: &std::path::Path) -> Option<Vec<u32>> {
     }
     Some(pids)
 }
+
+/// This process's effective uid ([`crate::sys::euid`]).
+pub(crate) fn euid() -> u32 {
+    ffi::euid()
+}

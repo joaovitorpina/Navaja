@@ -1,0 +1,25 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/windows-tcp-445-system.json
+---
+{
+  "port": 445,
+  "proto": "tcp",
+  "takenMs": 1796287070294,
+  "root": null,
+  "targets": [],
+  "refusals": [
+    {
+      "kind": "system_pid",
+      "pid": 4
+    }
+  ],
+  "leftOut": [],
+  "supervisors": [],
+  "unit": null,
+  "outside": [
+    {
+      "value": 4
+    }
+  ]
+}

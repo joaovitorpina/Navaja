@@ -1,0 +1,54 @@
+---
+source: crates/navaja-ports/tests/snapshots.rs
+description: tests/fixtures/captured/linux-tcp-47305-s4-3-uvicorn-keep-args.json
+---
+{
+  "port": 47305,
+  "proto": "tcp",
+  "takenMs": 1796289831300,
+  "root": {
+    "pid": 4201,
+    "startedMs": 1796289830610
+  },
+  "targets": [
+    {
+      "id": {
+        "pid": 4212,
+        "startedMs": 1796289830690
+      },
+      "parent": 4201,
+      "name": {
+        "value": "python3.12"
+      },
+      "role": "also_holds"
+    },
+    {
+      "id": {
+        "pid": 4201,
+        "startedMs": 1796289830610
+      },
+      "parent": null,
+      "name": {
+        "value": "python3.12"
+      },
+      "role": "holder"
+    }
+  ],
+  "refusals": [],
+  "leftOut": [],
+  "supervisors": [
+    {
+      "pid": 4201,
+      "name": {
+        "value": "python3.12"
+      },
+      "kind": "uvicorn",
+      "holds": true
+    }
+  ],
+  "unit": {
+    "name": "hosted-compute-agent.service",
+    "scope": "system"
+  },
+  "outside": []
+}
