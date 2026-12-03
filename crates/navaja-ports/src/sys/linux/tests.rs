@@ -520,6 +520,7 @@ fn journald_is_found_in_its_system_unit() {
             pid: Field::Value(pid),
             uid: Field::Value(0),
             created_ms: Field::Unavailable(Reason::NotSupported),
+            pid_reused: Field::Unavailable(Reason::NotSupported),
         }],
         table: ProcessTable::default(),
         processes: Vec::new(),

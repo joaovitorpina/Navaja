@@ -201,6 +201,7 @@ pub(super) fn attribute(
             pid,
             uid: Field::Value(e.uid),
             created_ms: Field::Unavailable(Reason::NotSupported),
+            pid_reused: Field::Unavailable(Reason::NotSupported),
         };
         match owners.by_inode.get(&e.inode) {
             Some(pids) if e.inode != 0 => {

@@ -1,9 +1,25 @@
-//! Windows (roadmap M4 item 3): owner tables with `liCreateTimestamp`,
-//! Toolhelp, and a PEB read for the command line and working directory. A
-//! stub until #78 and #79: every method answers `NotSupported` or an empty
-//! list.
+//! Windows (roadmap M4 item 3): sockets from the owner-module tables with
+//! their `liCreateTimestamp`, processes from a Toolhelp snapshot, and owner
+//! verification (architecture §7, Reused PIDs).
+//!
+//! Every failure maps to the one [`Reason`] spike S4.1 recorded for it
+//! (docs/spikes.md, S4.1): `ERROR_ACCESS_DENIED` is `Protected` for a
+//! protected process or when Navaja already runs elevated, and
+//! `NeedsElevation` otherwise (unelevated, a PPL can't be told from SYSTEM);
+//! a PID that's gone (`ERROR_INVALID_PARAMETER`) is `Exited`; anything else
+//! is `QueryFailed`. The command line and working directory come in #79, and
+//! `signal` in #88.
 
 mod ffi;
+mod process;
+mod sockets;
+
+#[cfg(test)]
+mod tests;
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER};
 
 use crate::model::{
     Detail, Facts, Finding, KillError, PortsError, ProcId, ProcessInfo, ProcessTable, Proto,
@@ -11,23 +27,70 @@ use crate::model::{
 };
 use crate::platform::Platform;
 
+/// The System Idle Process: not a process, no image, no token.
+const IDLE_PID: u32 = 0;
+/// The System process: the kernel, which has no image file.
+const SYSTEM_PID: u32 = 4;
+
 /// The Windows [`Platform`].
 #[derive(Debug, Default)]
 pub struct WindowsPlatform;
 
+/// The reason for a Win32 error from a query of process `pid`.
+/// `protected` is whether the OS reported the process as protected, when it
+/// could be asked; `elevated` whether Navaja runs elevated.
+fn classify(code: u32, protected: Option<bool>, elevated: bool) -> Reason {
+    match code {
+        ERROR_ACCESS_DENIED if protected == Some(true) || elevated => Reason::Protected,
+        ERROR_ACCESS_DENIED => Reason::NeedsElevation,
+        ERROR_INVALID_PARAMETER => Reason::Exited,
+        _ => Reason::QueryFailed,
+    }
+}
+
+/// 100 ns intervals since 1601-01-01 between 1601 and the Unix epoch.
+const FILETIME_UNIX_EPOCH: i64 = 116_444_736_000_000_000;
+
+/// A FILETIME (100 ns since 1601-01-01) in milliseconds since the Unix
+/// epoch. A zero FILETIME means the OS didn't record the time.
+fn filetime_ms(ft: i64) -> Option<i64> {
+    (ft > 0).then(|| (ft - FILETIME_UNIX_EPOCH).div_euclid(10_000))
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+fn table_error(code: u32) -> PortsError {
+    PortsError {
+        reason: Reason::QueryFailed,
+        os_error: i32::try_from(code).ok(),
+    }
+}
+
 impl Platform for WindowsPlatform {
-    fn sockets(&self, _q: &SocketQuery) -> Result<Vec<Socket>, PortsError> {
-        Err(PortsError::not_supported())
+    fn sockets(&self, q: &SocketQuery) -> Result<Vec<Socket>, PortsError> {
+        let rows = sockets::read(q)?;
+        Ok(sockets::verify(&rows, process::started_ms))
     }
 
     fn process_table(&self) -> Result<ProcessTable, PortsError> {
-        Err(PortsError::not_supported())
+        let entries = ffi::snapshot().map_err(table_error)?;
+        let mut rows: Vec<_> = entries.iter().map(process::row).collect();
+        rows.sort_by_key(|r| r.pid);
+        Ok(ProcessTable {
+            taken_ms: now_ms(),
+            rows,
+        })
     }
 
     fn process(&self, pid: u32, detail: Detail) -> ProcessInfo {
-        ProcessInfo::unavailable(pid, detail, Reason::NotSupported)
+        process::info(pid, detail)
     }
 
+    /// The Windows service and PID 4 findings come in M5.
     fn findings(&self, _port: u16, _proto: Proto, _facts: &Facts) -> Vec<Finding> {
         Vec::new()
     }
