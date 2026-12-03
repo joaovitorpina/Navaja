@@ -309,7 +309,7 @@ This is the execution plan accepted with [ADR 0001](adr/0001-stack.md). The desi
 **Definition of done:**
 - Works on Windows 11, Ubuntu 24.04 (GNOME Wayland, plus X11 where relevant) and macOS 26, with CI green on all three.
 - Tool logic returns data or a `ToolError`, and never prints, prompts or connects.
-- Every visible string goes through `t()`.
+- Every visible string goes through `t()`, except tool output values: text a tool builds in Rust (a table's values and notes, such as the JWT decoder's "expired" and "3 hours ago", and the ports why text) is English data, shown as it comes. Labels around it (tool name, actions, options, output titles, error messages, a view's own labels) and enums such as `Reason` still go through `t()`. v1 ships English only; translating output values waits for a second language (#66).
 - A keyboard-only path works, and axe reports nothing. axe joins the Vitest suite in M3 (item 3); until then only the keyboard-only part applies.
 - Logs carry no payloads.
 - Docs and generated bindings are updated.
