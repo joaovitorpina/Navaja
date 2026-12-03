@@ -2,12 +2,14 @@
 //! each process's socket fds (libproc `PROC_PIDLISTFDS` and
 //! `PROC_PIDFDSOCKETINFO`).
 //!
-//! The lists are readable by everyone and carry each socket's uid, but
-//! macOS lists a process's fds only to its owner (or root). A socket whose
-//! holder can't be found keeps its uid, with its PID `NeedsRoot` (spike
-//! S4.1, and S4.2's FAIL branch, which stays the fallback until #82 reads
-//! the PID `pcblist_n` also carries).
+//! The lists are readable by everyone and carry each socket's uid and the
+//! PID of the last process to use it, but macOS lists a process's fds only
+//! to its owner (or root). A socket whose holder libproc can't find takes
+//! the list's PID when that process is one whose fds were refused, so it may
+//! hold the socket (spike S4.2, #82); otherwise it keeps its uid with its PID
+//! `NeedsRoot` (S4.1), or `NotSupported` where the record had no PID to read.
 
+use std::collections::BTreeSet;
 use std::ffi::CStr;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -101,9 +103,9 @@ pub(super) struct Held {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Holders {
     pub held: Vec<Held>,
-    /// Whether any process's fds were refused, so a missing holder may be
-    /// one we weren't allowed to see.
-    pub refused: bool,
+    /// The processes whose fds were refused, so a missing holder may be one
+    /// of them.
+    pub refused: BTreeSet<u32>,
 }
 
 /// What a socket fd holds, if it is one `sockets` lists: a TCP listener, or
@@ -125,7 +127,9 @@ pub(super) fn holders() -> Result<Holders, PortsError> {
         let fds = match ffi::socket_fds(pid) {
             Ok(fds) => fds,
             Err(e) => {
-                found.refused |= reason_of(e) == Reason::NeedsRoot;
+                if reason_of(e) == Reason::NeedsRoot {
+                    found.refused.insert(pid);
+                }
                 continue;
             }
         };
@@ -142,7 +146,11 @@ pub(super) fn holders() -> Result<Holders, PortsError> {
                     }
                 }
                 Ok(None) => {}
-                Err(e) => found.refused |= reason_of(e) == Reason::NeedsRoot,
+                Err(e) => {
+                    if reason_of(e) == Reason::NeedsRoot {
+                        found.refused.insert(pid);
+                    }
+                }
             }
         }
     }
@@ -167,8 +175,11 @@ pub(super) fn any_unheld(kernel: &[KernelSocket], holders: &Holders) -> bool {
 /// each (a forked server's workers share their parent's listener).
 ///
 /// A socket with no holder is, in order:
-/// - `NeedsRoot` when some process's fds were refused, as spike S4.1 found
-///   for root's and other users' processes;
+/// - when some process's fds were refused, as spike S4.1 found for root's
+///   and other users' processes: the list's `so_last_pid` if it names one of
+///   those processes (S4.2), `NotSupported` if the record had no PID to
+///   read, and `NeedsRoot` otherwise (the kernel's socket, PID 0, or a last
+///   user that has exited or whose fds were read without it);
 /// - `Protected` when every process was read and the socket is still listed
 ///   (`still_listed`): no process holds it, so the kernel does;
 /// - `Exited` otherwise: its owner closed it while we looked.
@@ -198,8 +209,15 @@ pub(super) fn attribute(
         pids.sort_unstable();
         pids.dedup();
         if pids.is_empty() {
-            let reason = if holders.refused {
-                Reason::NeedsRoot
+            let reason = if !holders.refused.is_empty() {
+                match k.last_pid {
+                    Some(pid) if pid != 0 && holders.refused.contains(&pid) => {
+                        sockets.push(socket(Field::Value(pid)));
+                        continue;
+                    }
+                    None => Reason::NotSupported,
+                    Some(_) => Reason::NeedsRoot,
+                }
             } else if still_listed(k) {
                 Reason::Protected
             } else {

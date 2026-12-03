@@ -2,6 +2,7 @@
 //! and live tests against this Mac's own sockets and processes (the CI
 //! runner, macos-26).
 
+use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 
@@ -16,36 +17,52 @@ use crate::platform::Platform;
 const TCP_DUMP: &str = include_str!("../../../tests/fixtures/s4-2/darwin-arm64-tcp.hexdump.txt");
 const UDP_DUMP: &str = include_str!("../../../tests/fixtures/s4-2/darwin-arm64-udp.hexdump.txt");
 
-/// Rebuilds a `pcblist_n` list from one of S4.2's hex dumps: the `xinpgen`,
-/// every item as dumped (already padded to 8 bytes), and the `xinpgen` again
-/// as the trailer the kernel writes.
-fn list_from_dump(dump: &str) -> Vec<u8> {
+/// One of S4.2's hex dumps, section by section: the `xinpgen`, then every
+/// item as dumped (already padded to 8 bytes).
+fn sections(dump: &str) -> (Vec<u8>, Vec<Vec<u8>>) {
     let mut header = Vec::new();
-    let mut items = Vec::new();
+    let mut items: Vec<Vec<u8>> = Vec::new();
     let mut in_header = false;
     for line in dump.lines() {
         if line.starts_with("xinpgen") {
             in_header = true;
         } else if line.starts_with("socket ") {
             in_header = false;
+            items.push(Vec::new());
         } else if let Some((_, hex)) = line.trim_start().split_once(": ")
             && line.starts_with("  ")
         {
             let bytes = hex
                 .split_whitespace()
                 .map(|b| u8::from_str_radix(b, 16).expect("hex byte"));
-            if in_header {
-                header.extend(bytes);
-            } else {
-                items.extend(bytes);
+            match items.last_mut() {
+                Some(item) if !in_header => item.extend(bytes),
+                _ => header.extend(bytes),
             }
         }
     }
     assert!(!header.is_empty() && !items.is_empty(), "dump parsed");
-    let mut list = header.clone();
-    list.extend(items);
+    (header, items)
+}
+
+/// A `pcblist_n` list of `items` between the `xinpgen` and the same
+/// `xinpgen` again as the trailer the kernel writes.
+fn list_of(header: &[u8], items: &[Vec<u8>]) -> Vec<u8> {
+    let mut list = header.to_vec();
+    list.extend(items.concat());
     list.extend(header);
     list
+}
+
+/// Rebuilds a `pcblist_n` list from one of S4.2's hex dumps.
+fn list_from_dump(dump: &str) -> Vec<u8> {
+    let (header, items) = sections(dump);
+    list_of(&header, &items)
+}
+
+/// The item kind (`XSO_SOCKET`) of an `xsocket_n`.
+fn is_xsocket(item: &[u8]) -> bool {
+    item.get(4..8) == Some(&[1u8, 0, 0, 0][..])
 }
 
 fn localhost(port: u16) -> Endpoint {
@@ -56,42 +73,43 @@ fn localhost(port: u16) -> Endpoint {
     }
 }
 
-fn kernel_socket(proto: Proto, port: u16, uid: u32) -> KernelSocket {
+fn kernel_socket(proto: Proto, port: u16, uid: u32, last_pid: u32) -> KernelSocket {
     KernelSocket {
         proto,
         local: localhost(port),
         uid,
         // The dumps zero the kernel's handles.
         so: 0,
+        last_pid: Some(last_pid),
     }
 }
 
 // --- pcblist_n parsing --------------------------------------------------
 
 #[test]
-fn tcp_list_gives_listeners_with_their_uid() {
+fn tcp_list_gives_listeners_with_their_uid_and_s4_2s_pids() {
     let list = list_from_dump(TCP_DUMP);
     let mut found = pcblist::parse(&list, Proto::Tcp, None).expect("S4.2's TCP records parse");
     found.sort_by_key(|k| k.local.port);
     assert_eq!(
         found,
         vec![
-            kernel_socket(Proto::Tcp, 47201, 501),
-            kernel_socket(Proto::Tcp, 47202, 0),
+            kernel_socket(Proto::Tcp, 47201, 501, 1462),
+            kernel_socket(Proto::Tcp, 47202, 0, 1471),
         ]
     );
 }
 
 #[test]
-fn udp_list_gives_bound_sockets_with_their_uid() {
+fn udp_list_gives_bound_sockets_with_their_uid_and_s4_2s_pids() {
     let list = list_from_dump(UDP_DUMP);
     let mut found = pcblist::parse(&list, Proto::Udp, None).expect("S4.2's UDP records parse");
     found.sort_by_key(|k| k.local.port);
     assert_eq!(
         found,
         vec![
-            kernel_socket(Proto::Udp, 47203, 501),
-            kernel_socket(Proto::Udp, 47204, 0),
+            kernel_socket(Proto::Udp, 47203, 501, 1464),
+            kernel_socket(Proto::Udp, 47204, 0, 1470),
         ]
     );
 }
@@ -101,7 +119,7 @@ fn port_filter_keeps_one_port() {
     let list = list_from_dump(TCP_DUMP);
     assert_eq!(
         pcblist::parse(&list, Proto::Tcp, Some(47202)).expect("parses"),
-        vec![kernel_socket(Proto::Tcp, 47202, 0)]
+        vec![kernel_socket(Proto::Tcp, 47202, 0, 1471)]
     );
     assert!(
         pcblist::parse(&list, Proto::Tcp, Some(1))
@@ -129,6 +147,62 @@ fn a_list_it_does_not_recognise_is_an_error_not_a_guess() {
     // An empty list is just the two xinpgens.
     let empty: Vec<u8> = [&list[..24], &list[..24]].concat();
     assert_eq!(pcblist::parse(&empty, Proto::Tcp, None), Ok(Vec::new()));
+}
+
+#[test]
+fn a_record_without_a_pid_keeps_its_uid_and_no_pid() {
+    let (header, items) = sections(TCP_DUMP);
+    // Every xsocket_n cut to 68 bytes: the uid still fits, so_last_pid
+    // doesn't. The cut keeps the 8-byte padding, so the walk still lines up.
+    let short: Vec<Vec<u8>> = items
+        .iter()
+        .map(|item| {
+            if is_xsocket(item) {
+                let mut cut = item[..72].to_vec();
+                cut[0] = 68;
+                cut
+            } else {
+                item.clone()
+            }
+        })
+        .collect();
+    let mut found =
+        pcblist::parse(&list_of(&header, &short), Proto::Tcp, None).expect("still parses");
+    found.sort_by_key(|k| k.local.port);
+    assert_eq!(
+        found
+            .iter()
+            .map(|k| (k.local.port, k.uid, k.last_pid))
+            .collect::<Vec<_>>(),
+        vec![(47201, 501, None), (47202, 0, None)]
+    );
+    // A negative so_last_pid is no PID either.
+    let odd: Vec<Vec<u8>> = items
+        .iter()
+        .map(|item| {
+            let mut item = item.clone();
+            if is_xsocket(&item) {
+                item[68..72].copy_from_slice(&(-1i32).to_le_bytes());
+            }
+            item
+        })
+        .collect();
+    let found = pcblist::parse(&list_of(&header, &odd), Proto::Tcp, None).expect("parses");
+    assert!(found.iter().all(|k| k.last_pid.is_none()), "{found:?}");
+    // Shorter than the uid: not a layout this module reads.
+    let shorter: Vec<Vec<u8>> = items
+        .iter()
+        .map(|item| {
+            if is_xsocket(item) {
+                let mut cut = item[..64].to_vec();
+                cut[0] = 64;
+                cut
+            } else {
+                item.clone()
+            }
+        })
+        .collect();
+    assert!(pcblist::parse(&list_of(&header, &shorter), Proto::Tcp, None).is_err());
 }
 
 #[test]
@@ -188,17 +262,21 @@ fn held(pid: u32, port: u16, so: u64) -> Held {
     }
 }
 
+fn refused(pids: &[u32]) -> BTreeSet<u32> {
+    pids.iter().copied().collect()
+}
+
 #[test]
-fn unreadable_holder_keeps_uid_and_needs_root() {
-    let kernel = [kernel_socket(Proto::Tcp, 47202, 0)];
+fn unreadable_holder_gets_the_lists_pid() {
+    let kernel = [kernel_socket(Proto::Tcp, 47202, 0, 1471)];
     let holders = Holders {
         held: Vec::new(),
-        refused: true,
+        refused: refused(&[1, 1471]),
     };
     let sockets = attribute(&kernel, &holders, &|_| true);
     assert_eq!(sockets.len(), 1);
     assert_eq!(sockets[0].uid, Field::Value(0));
-    assert_eq!(sockets[0].pid, Field::Unavailable(Reason::NeedsRoot));
+    assert_eq!(sockets[0].pid, Field::Value(1471));
     assert_eq!(sockets[0].local_port, 47202);
     assert_eq!(
         sockets[0].pid_reused,
@@ -207,8 +285,59 @@ fn unreadable_holder_keeps_uid_and_needs_root() {
 }
 
 #[test]
+fn the_lists_pid_counts_only_for_a_process_that_may_hold_it() {
+    let pid_of = |last_pid: Option<u32>| {
+        let mut k = kernel_socket(Proto::Tcp, 47202, 0, 0);
+        k.last_pid = last_pid;
+        let holders = Holders {
+            held: Vec::new(),
+            refused: refused(&[0, 1, 1471]),
+        };
+        attribute(&[k], &holders, &|_| true)[0].pid.clone()
+    };
+    // Its last user exited, or its fds were read without this socket.
+    assert_eq!(pid_of(Some(9999)), Field::Unavailable(Reason::NeedsRoot));
+    // A socket the kernel made has no last user, even if PID 0 was refused.
+    assert_eq!(pid_of(Some(0)), Field::Unavailable(Reason::NeedsRoot));
+    // No PID in the record: never a guess.
+    assert_eq!(pid_of(None), Field::Unavailable(Reason::NotSupported));
+}
+
+#[test]
+fn a_record_without_a_pid_is_not_supported_never_a_wrong_pid() {
+    let (header, items) = sections(UDP_DUMP);
+    let short: Vec<Vec<u8>> = items
+        .iter()
+        .map(|item| {
+            if is_xsocket(item) {
+                let mut cut = item[..72].to_vec();
+                cut[0] = 68;
+                cut
+            } else {
+                item.clone()
+            }
+        })
+        .collect();
+    let kernel = pcblist::parse(&list_of(&header, &short), Proto::Udp, None).expect("still parses");
+    let holders = Holders {
+        held: Vec::new(),
+        refused: refused(&[1462, 1464, 1470, 1471]),
+    };
+    let sockets = attribute(&kernel, &holders, &|_| true);
+    assert_eq!(sockets.len(), 2);
+    for s in &sockets {
+        assert_eq!(s.pid, Field::Unavailable(Reason::NotSupported), "{s:?}");
+    }
+    assert_eq!(
+        sockets.iter().map(|s| s.uid.clone()).collect::<Vec<_>>(),
+        vec![Field::Value(501), Field::Value(0)]
+    );
+}
+
+#[test]
 fn unheld_socket_with_every_process_read_is_the_kernels_or_gone() {
-    let kernel = [kernel_socket(Proto::Tcp, 2049, 0)];
+    // As root nothing is refused, so the list's PID isn't needed.
+    let kernel = [kernel_socket(Proto::Tcp, 2049, 0, 0)];
     let holders = Holders::default();
     assert_eq!(
         attribute(&kernel, &holders, &|_| true)[0].pid,
@@ -222,7 +351,7 @@ fn unheld_socket_with_every_process_read_is_the_kernels_or_gone() {
 
 #[test]
 fn shared_listener_gives_one_socket_per_holder() {
-    let mut k = kernel_socket(Proto::Tcp, 8000, 501);
+    let mut k = kernel_socket(Proto::Tcp, 8000, 501, 300);
     k.so = 42;
     let holders = Holders {
         held: vec![
@@ -230,7 +359,7 @@ fn shared_listener_gives_one_socket_per_holder() {
             held(200, 8000, 42),
             held(200, 8000, 42),
         ],
-        refused: true,
+        refused: refused(&[1]),
     };
     let pids: Vec<_> = attribute(&[k], &holders, &|_| true)
         .iter()
@@ -241,13 +370,13 @@ fn shared_listener_gives_one_socket_per_holder() {
 
 #[test]
 fn the_kernels_handle_keeps_reuseport_sockets_apart() {
-    let mut a = kernel_socket(Proto::Tcp, 8000, 501);
+    let mut a = kernel_socket(Proto::Tcp, 8000, 501, 100);
     a.so = 1;
     let mut b = a;
     b.so = 2;
     let holders = Holders {
         held: vec![held(100, 8000, 1), held(200, 8000, 2), held(300, 9000, 1)],
-        refused: false,
+        refused: BTreeSet::new(),
     };
     let sockets = attribute(&[a, b], &holders, &|_| true);
     let pids: Vec<_> = sockets.iter().map(|s| s.pid.clone()).collect();
@@ -446,7 +575,7 @@ impl Drop for RootListener {
 }
 
 #[test]
-fn root_listeners_are_listed_with_uid_and_needs_root() {
+fn root_listeners_are_listed_with_uid_and_pid() {
     let Some(root) = RootListener::start() else {
         return;
     };
@@ -454,15 +583,8 @@ fn root_listeners_are_listed_with_uid_and_needs_root() {
         let found = own_sockets(proto, IpAddr::V4(Ipv4Addr::LOCALHOST), port);
         assert_eq!(found.len(), 1, "{proto:?} {port}: {found:?}");
         assert_eq!(found[0].uid, Field::Value(0), "{found:?}");
-        if ffi::euid() == 0 {
-            assert_eq!(found[0].pid, Field::Value(root.pid), "{found:?}");
-        } else {
-            assert_eq!(
-                found[0].pid,
-                Field::Unavailable(Reason::NeedsRoot),
-                "{found:?}"
-            );
-        }
+        // With root through libproc; without it through pcblist_n (#82).
+        assert_eq!(found[0].pid, Field::Value(root.pid), "{found:?}");
     }
     // Root's process itself: S4.1's macOS root row.
     let info = MacosPlatform.process(root.pid, Detail::Why);

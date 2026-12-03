@@ -1,7 +1,8 @@
 //! The kernel's socket lists, `net.inet.tcp.pcblist_n` and
 //! `net.inet.udp.pcblist_n`, which any user may read (spike S4.2). They are
 //! how Navaja lists a listener whose process it can't read, such as root's,
-//! with its uid. The PID they also carry (`so_last_pid`) is #82's.
+//! with its uid and the PID of the last process to use it (`so_last_pid`,
+//! the PID `lsof` and `netstat -anv` give; #82).
 //!
 //! The layout is xnu's private one (`bsd/netinet/in_pcblist.c`,
 //! `bsd/sys/socketvar.h`, `bsd/netinet/in_pcb.h`), as S4.2 recorded it: an
@@ -20,9 +21,11 @@ const XSO_SOCKET: u32 = 0x001;
 const XSO_INPCB: u32 = 0x010;
 const KNOWN_KINDS: [u32; 6] = [0x001, 0x002, 0x004, 0x008, 0x010, 0x020];
 
-/// The shortest items that hold every offset read below.
+/// The shortest items that hold every offset read below, but the PID's.
 const INPCB_MIN: usize = 80;
-const SOCKET_MIN: usize = 76;
+const SOCKET_MIN: usize = 68;
+/// The shortest `xsocket_n` that also holds `so_last_pid`.
+const SOCKET_PID_MIN: usize = 72;
 
 /// Offsets in `xinpcb_n`.
 const INP_FPORT: usize = 16;
@@ -34,6 +37,7 @@ const XSO_SO: usize = 8;
 const SO_OPTIONS: usize = 20;
 const XSO_FAMILY: usize = 40;
 const SO_UID: usize = 64;
+const SO_LAST_PID: usize = 68;
 
 /// `SO_ACCEPTCONN` in `so_options`: a listening socket.
 const SO_ACCEPTCONN: u32 = 0x0002;
@@ -54,6 +58,18 @@ pub(super) struct KernelSocket {
     /// The kernel's handle for the socket (`xso_so`), which libproc's
     /// `soi_so` matches.
     pub so: u64,
+    /// The last process to use the socket (`so_last_pid`): `Some(0)` for a
+    /// socket the kernel made, `None` where the record is too short to hold
+    /// it or holds a negative one, so it is never guessed.
+    pub last_pid: Option<u32>,
+}
+
+impl KernelSocket {
+    /// Whether `other` is the same socket, whichever process used it last.
+    pub fn same_socket(&self, other: &Self) -> bool {
+        (self.proto, self.local, self.uid, self.so)
+            == (other.proto, other.local, other.uid, other.so)
+    }
 }
 
 /// One socket's items: the (offset, length) of its `xinpcb_n`, which
@@ -180,6 +196,11 @@ pub(super) fn parse(
             local,
             uid: field(u32_at(xso, SO_UID))?,
             so: field(u64_at(xso, XSO_SO))?,
+            last_pid: if slen >= SOCKET_PID_MIN {
+                i32_at(xso, SO_LAST_PID).and_then(|p| u32::try_from(p).ok())
+            } else {
+                None
+            },
         });
     }
     Ok(sockets)

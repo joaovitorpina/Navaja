@@ -6,8 +6,8 @@
 //! (docs/spikes.md, S4.1): a refused read is `NeedsRoot`, a process that's
 //! gone is `Exited`, the kernel is `Protected`, and anything else is
 //! `QueryFailed`. A listener whose process can't be read, such as root's,
-//! keeps its uid with its PID `NeedsRoot`; #82 reads that PID from
-//! `pcblist_n`. `signal` is still a stub until #88.
+//! keeps its uid and takes its PID from `pcblist_n` (#82), or `NeedsRoot`
+//! where the list can't name it. `signal` is still a stub until #88.
 
 mod ffi;
 mod pcblist;
@@ -56,14 +56,14 @@ impl Platform for MacosPlatform {
         // Read the lists again only if some socket had no holder although
         // every process was readable (as root): still listed means the
         // kernel holds it, gone means its owner closed it meanwhile.
-        let unheld = !holders.refused && sockets::any_unheld(&kernel, &holders);
+        let unheld = holders.refused.is_empty() && sockets::any_unheld(&kernel, &holders);
         let relisted = if unheld {
             sockets::kernel(q).unwrap_or_default()
         } else {
             Vec::new()
         };
         Ok(sockets::attribute(&kernel, &holders, &|k| {
-            relisted.contains(k)
+            relisted.iter().any(|r| r.same_socket(k))
         }))
     }
 
