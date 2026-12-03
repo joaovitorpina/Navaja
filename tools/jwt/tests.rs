@@ -211,7 +211,10 @@ fn a_repeated_claim_is_shown_twice_and_the_last_one_counts() {
         NOW + 60,
         NOW - 60
     )));
-    let exps: Vec<_> = payload_rows(&out).iter().filter(|r| r.key == "exp").collect();
+    let exps: Vec<_> = payload_rows(&out)
+        .iter()
+        .filter(|r| r.key == "exp")
+        .collect();
     assert_eq!(exps.len(), 2);
     assert!(
         exps[0]
@@ -517,7 +520,9 @@ fn a_jwe_takes_the_same_lenient_input() {
 
 #[test]
 fn a_jwe_header_keeps_unknown_values_and_repeats() {
-    let out = decoded(&jwe(r#"{"alg":"HS256","enc":"X","enc":"A128GCM","cty":"JWT"}"#));
+    let out = decoded(&jwe(
+        r#"{"alg":"HS256","enc":"X","enc":"A128GCM","cty":"JWT"}"#,
+    ));
     // A JWS algorithm in a JWE header gets no note: it names no key method.
     assert_eq!(out.header[0].note, None);
     assert_eq!(
@@ -538,7 +543,13 @@ fn a_jwe_header_keeps_unknown_values_and_repeats() {
 fn a_large_jwe_ciphertext_is_checked_to_the_end() {
     // Past the 64 KiB chunk the check reads in, both ways.
     let ciphertext = "A".repeat(200_003 * 4);
-    let good = format!("{}.{}.{}.{ciphertext}.{}", b64("{}"), JWE_PARTS[0], JWE_PARTS[1], JWE_PARTS[3]);
+    let good = format!(
+        "{}.{}.{}.{ciphertext}.{}",
+        b64("{}"),
+        JWE_PARTS[0],
+        JWE_PARTS[1],
+        JWE_PARTS[3]
+    );
     assert!(decoded(&good).payload.is_none());
     let bad = good.replacen(&ciphertext, &format!("{}*", &ciphertext[1..]), 1);
     let (code, details, _) = failure(&bad);

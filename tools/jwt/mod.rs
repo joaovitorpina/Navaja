@@ -521,9 +521,15 @@ fn jwe_header_note(name: &str, value: &RawValue) -> Option<String> {
         ("alg", "A128GCMKW") => "Key wrapped with AES-128 GCM",
         ("alg", "A192GCMKW") => "Key wrapped with AES-192 GCM",
         ("alg", "A256GCMKW") => "Key wrapped with AES-256 GCM",
-        ("alg", "PBES2-HS256+A128KW") => "Key from a password (PBES2, HMAC SHA-256, AES-128 Key Wrap)",
-        ("alg", "PBES2-HS384+A192KW") => "Key from a password (PBES2, HMAC SHA-384, AES-192 Key Wrap)",
-        ("alg", "PBES2-HS512+A256KW") => "Key from a password (PBES2, HMAC SHA-512, AES-256 Key Wrap)",
+        ("alg", "PBES2-HS256+A128KW") => {
+            "Key from a password (PBES2, HMAC SHA-256, AES-128 Key Wrap)"
+        }
+        ("alg", "PBES2-HS384+A192KW") => {
+            "Key from a password (PBES2, HMAC SHA-384, AES-192 Key Wrap)"
+        }
+        ("alg", "PBES2-HS512+A256KW") => {
+            "Key from a password (PBES2, HMAC SHA-512, AES-256 Key Wrap)"
+        }
         ("enc", "A128CBC-HS256") => "Content encrypted with AES-128 CBC and HMAC SHA-256",
         ("enc", "A192CBC-HS384") => "Content encrypted with AES-192 CBC and HMAC SHA-384",
         ("enc", "A256CBC-HS512") => "Content encrypted with AES-256 CBC and HMAC SHA-512",
