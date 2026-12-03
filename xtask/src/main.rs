@@ -12,6 +12,10 @@
 //!   brand SVGs in `assets/brand/` (src/icons.rs).
 //! - `licenses`: every installed npm package, dev dependencies included, is
 //!   under a licence deny.toml allows, or has an entry in js-licenses.toml.
+//! - `capture-ports <port> [--udp] [--name <label>] [--keep-args]
+//!   [--keep-user]`: write this machine's facts about one port as a fixture
+//!   for navaja-ports' snapshot tests, arguments and the capturing account
+//!   redacted (src/capture_ports.rs).
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -26,6 +30,7 @@ use std::process::ExitCode;
 
 mod acl;
 mod bindings;
+mod capture_ports;
 mod check;
 mod icons;
 mod licenses;
@@ -33,7 +38,7 @@ mod spdx;
 mod tool_gate;
 mod util;
 
-const USAGE: &str = "usage: cargo xtask <check | acl | bindings [--check] | tool-gate <base-ref> | licenses | icons>";
+const USAGE: &str = "usage: cargo xtask <check | acl | bindings [--check] | tool-gate <base-ref> | licenses | icons | capture-ports <port> [--udp] [--name <label>] [--keep-args] [--keep-user]>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -47,6 +52,7 @@ fn main() -> ExitCode {
         },
         Some("licenses") => licenses::run(),
         Some("icons") => icons::run(),
+        Some("capture-ports") => capture_ports::run(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
