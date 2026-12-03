@@ -71,7 +71,9 @@ echo "== Python: $PY"
 echo "== Starting the listeners"
 nohup "$PY" -c "$LISTENER" 47101 "$WORK/same" s4-1-same >"$WORK/same.log" 2>&1 &
 sudo nohup "$PY" -c "$LISTENER" 47102 "$WORK/root" s4-1-root >"$WORK/root.log" 2>&1 &
-sudo -u "$OTHER" nohup "$PY" -c "$LISTENER" 47103 "$WORK/other" s4-1-other >"$WORK/other.log" 2>&1 &
+# No nohup here: macOS nohup refuses to run as another user ("can't detach
+# from console").
+sudo -u "$OTHER" "$PY" -c "$LISTENER" 47103 "$WORK/other" s4-1-other >"$WORK/other.log" 2>&1 &
 
 pid_of() {
   if [ "$OS" = Linux ]; then
