@@ -272,6 +272,34 @@ pub(super) enum CommandLineError {
     Os(u32),
 }
 
+/// A process's PEB address and flags, from
+/// `PROCESS_EXTENDED_BASIC_INFORMATION`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Basic {
+    /// The native PEB; 0 for a minimal process (System, Registry, Memory
+    /// Compression, Secure System), which has none.
+    pub peb: u64,
+    pub flags: u32,
+}
+
+impl Basic {
+    /// `IsProtectedProcess`.
+    pub(super) fn protected(self) -> bool {
+        self.flags & 0x1 != 0
+    }
+
+    /// `IsProcessDeleting`.
+    pub(super) fn deleting(self) -> bool {
+        self.flags & 0x4 != 0
+    }
+
+    /// `IsSecureProcess`: an isolated user mode trustlet such as
+    /// `LsaIso.exe`, whose memory nothing outside it can read.
+    pub(super) fn secure(self) -> bool {
+        self.flags & 0x80 != 0
+    }
+}
+
 /// `ProcessCommandLineInformation`'s buffer: the header and 32,767 UTF-16
 /// units, rounded up to 8.
 const COMMAND_LINE_BUFFER: usize = 16 + 65_536;
@@ -388,19 +416,32 @@ impl Process {
         if peb32 != 0 {
             return Ok(Peb::Wow64(peb32 as u64));
         }
-        // PROCESS_BASIC_INFORMATION: six pointer-sized fields, the PEB second.
-        let mut pbi = [0usize; 6];
-        self.query(ProcessBasicInformation, &mut pbi)
-            .map_err(dos_error)?;
-        Ok(Peb::Native(pbi[1] as u64))
+        Ok(Peb::Native(self.basic()?.peb))
     }
 
-    /// Whether the process has exited (its handle still opens).
+    /// `ProcessBasicInformation` in its extended form: the native PEB and
+    /// the process's flags. Needs only the limited handle.
+    pub(super) fn basic(&self) -> Result<Basic, u32> {
+        // PROCESS_EXTENDED_BASIC_INFORMATION: Size, then
+        // PROCESS_BASIC_INFORMATION (six pointer-sized fields, the PEB
+        // second), then the flags.
+        let mut info = [0u64; 8];
+        info[0] = size_of::<[u64; 8]>() as u64;
+        self.query(ProcessBasicInformation, &mut info)
+            .map_err(dos_error)?;
+        Ok(Basic {
+            peb: info[2],
+            flags: (info[7] & 0xFFFF_FFFF) as u32,
+        })
+    }
+
+    /// Whether the process has exited or is exiting (its handle still
+    /// opens).
     pub(super) fn exited(&self) -> bool {
         let mut code = 0u32;
         // SAFETY: `code` is a u32 for the call to fill.
         let ok = unsafe { GetExitCodeProcess(self.0.0, &mut code) };
-        ok != 0 && code != STILL_ACTIVE as u32
+        (ok != 0 && code != STILL_ACTIVE as u32) || self.basic().is_ok_and(Basic::deleting)
     }
 
     /// The creation time from `GetProcessTimes`, as a FILETIME.

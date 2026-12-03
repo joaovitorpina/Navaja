@@ -214,7 +214,7 @@ jobs:
       # TEMPORARY (#79): writes the windows-2025 PEB version fixture to the
       # log, to be committed; removed before merge.
       - name: TEMP capture the PEB fixture (#79)
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         shell: pwsh
         env:
           NAVAJA_PEB_FIXTURE: ${{ runner.temp }}\peb.json

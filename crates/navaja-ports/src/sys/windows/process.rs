@@ -15,7 +15,7 @@
 use std::path::Path;
 
 use super::ffi::{self, CommandLineError, Entry, Process};
-use super::peb::{self, Param, Peb, PebError};
+use super::peb::{self, Param, PebError};
 use super::{IDLE_PID, SYSTEM_PID, args, classify, filetime_ms};
 use crate::model::{Detail, Field, ProcessInfo, ProcessRow, Reason};
 
@@ -108,24 +108,35 @@ fn snapshot_name(pid: u32) -> Option<String> {
         .map(|e| e.exe_name)
 }
 
+/// Whether no other process can read `p`'s parameters: the System process,
+/// a minimal process with no PEB (Registry, Memory Compression, Secure
+/// System), a secure (isolated user mode) process such as `LsaIso.exe`, or a
+/// protected one.
+fn sealed(pid: u32, p: &Process) -> bool {
+    pid == SYSTEM_PID
+        || p.basic()
+            .is_ok_and(|b| b.peb == 0 || b.secure() || b.protected())
+}
+
 /// The reason a query of `pid` through `p` failed with `code`: `Exited` once
-/// the process has exited, whatever the error said.
+/// the process has exited, whatever the error said; `Protected` for a
+/// process whose parameters can't be read at all.
 fn failed(pid: u32, code: u32, p: &Process) -> Reason {
     if p.exited() {
         Reason::Exited
+    } else if sealed(pid, p) {
+        Reason::Protected
     } else {
         reason(pid, code, Some(p))
     }
 }
 
-/// The reason a process gave an empty command line or working directory:
-/// a minimal process (System, Registry, Memory Compression, Secure System)
-/// has no PEB and none of either, so it is `Protected`, never an empty
-/// string.
+/// The reason a process gave an empty command line or working directory,
+/// so that the field is a reason, never an empty string.
 fn empty(pid: u32, p: &Process) -> Reason {
     if p.exited() {
         Reason::Exited
-    } else if pid == SYSTEM_PID || matches!(p.peb(), Ok(Peb::Native(0) | Peb::Wow64(0))) {
+    } else if sealed(pid, p) {
         Reason::Protected
     } else {
         Reason::QueryFailed
@@ -139,9 +150,7 @@ pub(super) fn peb_string(pid: u32, p: &Process, param: Param) -> Result<String, 
     let at = vm.peb().map_err(|code| failed(pid, code, p))?;
     peb::read(&vm, at, param).map_err(|e| match e {
         PebError::Os(code) => failed(pid, code, p),
-        _ if p.exited() => Reason::Exited,
-        PebError::NoParameters => Reason::Protected,
-        PebError::BadString => Reason::QueryFailed,
+        PebError::NoParameters | PebError::BadString => empty(pid, p),
     })
 }
 

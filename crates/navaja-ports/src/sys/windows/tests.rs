@@ -763,9 +763,31 @@ fn every_process_gives_a_command_line_or_one_reason() {
             None => panic!("Why gives a working directory field: {info:?}"),
         }
     }
+    // With the raw answers behind each, to classify a new case.
+    let raw: Vec<_> = unclassified
+        .iter()
+        .map(|i| {
+            Process::open(i.pid).map(|p| {
+                (
+                    i.pid,
+                    p.command_line(),
+                    p.basic(),
+                    p.peb(),
+                    Process::open_for_peb(i.pid).map(|vm| {
+                        vm.peb().map(|at| {
+                            (
+                                peb::read(&vm, at, Param::CommandLine).map(|s| s.len()),
+                                peb::read(&vm, at, Param::CurrentDirectory).map(|s| s.len()),
+                            )
+                        })
+                    }),
+                )
+            })
+        })
+        .collect();
     assert!(
         unclassified.is_empty(),
-        "command lines or working directories S4.1 has no reason for: {unclassified:#?}"
+        "command lines or working directories S4.1 has no reason for: {unclassified:#?}\n{raw:#?}"
     );
     // The System process has neither: it is the kernel.
     let system = WindowsPlatform.process(4, Detail::Why);
