@@ -20,7 +20,7 @@ pub mod testing;
 
 pub use model::{
     Detail, Facts, Family, Field, Finding, KillError, PortsError, ProcId, ProcessInfo, ProcessRow,
-    ProcessTable, Proto, Reason, Signal, Signalled, Socket, SocketQuery,
+    ProcessTable, Proto, Reason, Signal, Signalled, Socket, SocketQuery, UnitScope,
 };
 pub use platform::Platform;
 
