@@ -1,0 +1,214 @@
+{
+  "port": 5173,
+  "proto": "tcp",
+  "nowMs": 1764763200000,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v6",
+      "localAddr": "::1",
+      "localPort": 5173,
+      "pid": {
+        "value": 3120
+      },
+      "uid": {
+        "value": 1000
+      },
+      "createdMs": {
+        "unavailable": "not_supported"
+      },
+      "pidReused": {
+        "unavailable": "not_supported"
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1764763199990,
+    "rows": [
+      {
+        "pid": 1,
+        "ppid": null,
+        "startedMs": {
+          "value": 1763899200000
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd"
+        }
+      },
+      {
+        "pid": 1500,
+        "ppid": 1,
+        "startedMs": {
+          "value": 1764751800000
+        },
+        "image": {
+          "value": "/usr/lib/systemd/systemd"
+        }
+      },
+      {
+        "pid": 2600,
+        "ppid": 1500,
+        "startedMs": {
+          "value": 1764752800000
+        },
+        "image": {
+          "value": "/usr/libexec/gnome-terminal-server"
+        }
+      },
+      {
+        "pid": 2650,
+        "ppid": 2600,
+        "startedMs": {
+          "value": 1764753800000
+        },
+        "image": {
+          "value": "/usr/bin/bash"
+        }
+      },
+      {
+        "pid": 3100,
+        "ppid": 2650,
+        "startedMs": {
+          "value": 1764760740000
+        },
+        "image": {
+          "value": "/usr/bin/node"
+        }
+      },
+      {
+        "pid": 3120,
+        "ppid": 3100,
+        "startedMs": {
+          "value": 1764760800000
+        },
+        "image": {
+          "value": "/usr/bin/node"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 3120,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "node"
+      },
+      "exe": {
+        "value": "/usr/bin/node"
+      },
+      "cmdline": {
+        "value": [
+          "node",
+          "/home/dev/web/node_modules/.bin/vite",
+          "--port",
+          "5173"
+        ]
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": {
+        "value": "/home/dev/web"
+      }
+    },
+    {
+      "pid": 3100,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "npm run dev"
+      },
+      "exe": {
+        "unavailable": "not_supported"
+      },
+      "cmdline": {
+        "unavailable": "not_supported"
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2650,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "bash"
+      },
+      "exe": {
+        "unavailable": "not_supported"
+      },
+      "cmdline": {
+        "unavailable": "not_supported"
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 2600,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "gnome-terminal-"
+      },
+      "exe": {
+        "unavailable": "not_supported"
+      },
+      "cmdline": {
+        "unavailable": "not_supported"
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1500,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "unavailable": "not_supported"
+      },
+      "cmdline": {
+        "unavailable": "not_supported"
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 1,
+      "startedMs": {
+        "value": 1764760800000
+      },
+      "name": {
+        "value": "systemd"
+      },
+      "exe": {
+        "unavailable": "not_supported"
+      },
+      "cmdline": {
+        "unavailable": "not_supported"
+      },
+      "user": {
+        "value": "dev"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

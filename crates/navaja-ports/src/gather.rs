@@ -11,7 +11,7 @@
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{Detail, Facts, PortsError, ProcessTable, Proto, SocketQuery};
+use crate::model::{ChainEnd, Detail, Facts, Field, PortsError, ProcessTable, Proto, SocketQuery};
 use crate::platform::Platform;
 
 /// Everything known about `port` on `proto`, IPv4 and IPv6 together.
@@ -106,24 +106,44 @@ pub(crate) fn gather_at<P: Platform + ?Sized>(
 /// process with no parent, and at a PID already in the chain.
 ///
 /// `pid` itself always comes first, even when the table doesn't list it.
+/// [`walk`] also says why the chain ended.
 pub fn chain(table: &ProcessTable, pid: u32) -> Vec<u32> {
+    walk(table, pid).0
+}
+
+/// [`chain`], and why it ended above its last process.
+pub fn walk(table: &ProcessTable, pid: u32) -> (Vec<u32>, ChainEnd) {
     let mut out = vec![pid];
     let mut child = pid;
-    while let Some(row) = table.get(child) {
-        let Some(ppid) = row.ppid else { break };
-        let Some(parent) = table.get(ppid) else { break };
-        let (Some(child_start), Some(parent_start)) =
-            (row.started_ms.value(), parent.started_ms.value())
-        else {
-            break;
+    let end = loop {
+        let Some(row) = table.get(child) else {
+            break ChainEnd::NotListed;
         };
-        if child_start < parent_start || out.contains(&ppid) {
-            break;
+        let Some(ppid) = row.ppid else {
+            break ChainEnd::NoParent;
+        };
+        let Some(parent) = table.get(ppid) else {
+            break ChainEnd::ParentGone { ppid };
+        };
+        let (child_start, parent_start) = match (&row.started_ms, &parent.started_ms) {
+            (Field::Value(c), Field::Value(p)) => (*c, *p),
+            (Field::Unavailable(reason), _) | (_, Field::Unavailable(reason)) => {
+                break ChainEnd::Unverified {
+                    ppid,
+                    reason: *reason,
+                };
+            }
+        };
+        if child_start < parent_start {
+            break ChainEnd::ParentGone { ppid };
+        }
+        if out.contains(&ppid) {
+            break ChainEnd::Loop { ppid };
         }
         out.push(ppid);
         child = ppid;
-    }
-    out
+    };
+    (out, end)
 }
 
 fn now_ms() -> i64 {

@@ -1,0 +1,6 @@
+Port 3000 (TCP) is held by node (PID 4321), running 3d 5h
+  started from  unavailable (needs root)
+  launched by   unavailable (needs root)
+  command       unavailable (needs root)
+
+To free it:  pd kill 3000

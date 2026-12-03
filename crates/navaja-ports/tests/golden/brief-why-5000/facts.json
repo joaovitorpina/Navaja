@@ -1,0 +1,160 @@
+{
+  "port": 5000,
+  "proto": "tcp",
+  "nowMs": 1764763200000,
+  "sockets": [
+    {
+      "proto": "tcp",
+      "family": "v4",
+      "localAddr": "127.0.0.1",
+      "localPort": 5000,
+      "pid": {
+        "value": 18244
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1764755127000
+      },
+      "pidReused": {
+        "value": false
+      }
+    },
+    {
+      "proto": "tcp",
+      "family": "v6",
+      "localAddr": "::1",
+      "localPort": 5000,
+      "pid": {
+        "value": 18244
+      },
+      "uid": {
+        "unavailable": "not_supported"
+      },
+      "createdMs": {
+        "value": 1764755127000
+      },
+      "pidReused": {
+        "value": false
+      }
+    }
+  ],
+  "table": {
+    "takenMs": 1764763199980,
+    "rows": [
+      {
+        "pid": 4,
+        "ppid": 0,
+        "startedMs": {
+          "value": 1764676800000
+        },
+        "image": {
+          "unavailable": "protected"
+        }
+      },
+      {
+        "pid": 9120,
+        "ppid": 6012,
+        "startedMs": {
+          "value": 1764751428000
+        },
+        "image": {
+          "value": "C:\\Users\\dev\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+        }
+      },
+      {
+        "pid": 14388,
+        "ppid": 9120,
+        "startedMs": {
+          "value": 1764755028000
+        },
+        "image": {
+          "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+        }
+      },
+      {
+        "pid": 18244,
+        "ppid": 14388,
+        "startedMs": {
+          "value": 1764755123000
+        },
+        "image": {
+          "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+        }
+      }
+    ]
+  },
+  "processes": [
+    {
+      "pid": 18244,
+      "startedMs": {
+        "value": 1764755123000
+      },
+      "name": {
+        "value": "dotnet.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\dotnet\\dotnet.exe"
+      },
+      "cmdline": {
+        "value": [
+          "dotnet",
+          "run",
+          "--project",
+          "Api"
+        ]
+      },
+      "user": {
+        "value": "DEV\\dev"
+      },
+      "cwd": {
+        "value": "C:\\projects\\expenses\\api"
+      }
+    },
+    {
+      "pid": 14388,
+      "startedMs": {
+        "value": 1764755028000
+      },
+      "name": {
+        "value": "pwsh.exe"
+      },
+      "exe": {
+        "value": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          "-NoLogo"
+        ]
+      },
+      "user": {
+        "value": "DEV\\dev"
+      },
+      "cwd": null
+    },
+    {
+      "pid": 9120,
+      "startedMs": {
+        "value": 1764751428000
+      },
+      "name": {
+        "value": "Code.exe"
+      },
+      "exe": {
+        "value": "C:\\Users\\dev\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+      },
+      "cmdline": {
+        "value": [
+          "C:\\Users\\dev\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+        ]
+      },
+      "user": {
+        "value": "DEV\\dev"
+      },
+      "cwd": null
+    }
+  ],
+  "findings": []
+}

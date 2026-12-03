@@ -20,9 +20,9 @@ pub mod sys;
 pub mod testing;
 
 pub use model::{
-    Detail, Facts, Family, Field, Finding, KillError, PID_REUSE_SLACK_MS, PortRow, PortsError,
-    ProcId, ProcessInfo, ProcessRow, ProcessTable, Proto, Reason, Signal, Signalled, Socket,
-    SocketQuery, UnitScope, pid_reused,
+    ChainEnd, Detail, Facts, Family, Field, Finding, KillError, PID_REUSE_SLACK_MS, PortRow,
+    PortsError, ProcId, ProcessInfo, ProcessRow, ProcessTable, Proto, Reason, Signal, Signalled,
+    Socket, SocketQuery, UnitScope, pid_reused,
 };
 pub use platform::Platform;
 
