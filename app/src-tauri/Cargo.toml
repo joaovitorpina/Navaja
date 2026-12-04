@@ -76,6 +76,10 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [target.'cfg(target_os = "linux")'.dependencies]
 # Clipboard on Wayland through the data-control protocol (X11 works without it).
 arboard = { version = "3.6.1", default-features = false, features = ["wayland-data-control"] }
+# Focus on Wayland with the launcher's activation token, through
+# GtkWindowExt::set_startup_id on the window's gtk_window()
+# (platform/linux/focus.rs). The version Tauri uses.
+gtk = "0.18.2"
 # Checks for the tray's appindicator library, which tray-icon panics without.
 libloading = "0.9.0"
 # Asks the session bus whether a StatusNotifier host shows tray icons
