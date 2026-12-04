@@ -4,7 +4,8 @@
 //! TCP listeners by default and bound UDP sockets only when the query asks
 //! for them; IPv4 and IPv6 sockets of the same port and process are one row
 //! (ADR 0001); and the ports dev servers use by default are flagged
-//! ([`DEV_PORTS`]).
+//! ([`DEV_PORTS`]), unless a system service that shares them holds the port
+//! ([`NOT_DEV_SERVERS`]).
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -39,6 +40,11 @@ pub const DEV_PORTS: &[u16] = &[
     8888, // Jupyter
     9229, // Node.js inspector
 ];
+
+/// System services that listen on a dev port, by process name, so their
+/// rows aren't flagged: macOS's AirPlay Receiver, which `ControlCenter`
+/// runs on 5000 and 7000 (macOS 12 and later).
+pub const NOT_DEV_SERVERS: &[&str] = &["ControlCenter"];
 
 /// Whether a row on `port` and `proto` is a dev server's: TCP only, since
 /// dev servers and their debuggers listen on TCP.
@@ -157,6 +163,10 @@ fn row(sockets: &[Socket], info: Option<&ProcessInfo>) -> PortRow {
             Field::Unavailable(Reason::QueryFailed),
         ),
     };
+    let dev = is_dev_port(first.proto, first.local_port)
+        && !name
+            .value()
+            .is_some_and(|n| NOT_DEV_SERVERS.contains(&n.as_str()));
     PortRow {
         proto: first.proto,
         port: first.local_port,
@@ -167,7 +177,7 @@ fn row(sockets: &[Socket], info: Option<&ProcessInfo>) -> PortRow {
         name,
         user,
         pid_reused,
-        dev: is_dev_port(first.proto, first.local_port),
+        dev,
     }
 }
 

@@ -8,4 +8,4 @@ Port 47307 (TCP) is held by node (PID 4266), running 1s
   command       "PM2 v7.1.2: God Daemon (/tmp/s4-3/pm2)"
   systemd unit  hosted-compute-agent.service
 
-To free it:  pd kill 47307
+To free it:  pm2 stop <app> (pm2 ls lists the apps; killing pm2's daemon stops them all)

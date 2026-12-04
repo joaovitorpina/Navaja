@@ -59,6 +59,6 @@ description: tests/fixtures/captured/macos-tcp-47307-s4-3-pm2-cluster-keep-args.
   },
   "alsoHeldBy": [],
   "fix": {
-    "kind": "kill"
+    "kind": "stop_pm2_app"
   }
 }

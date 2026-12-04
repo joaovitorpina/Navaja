@@ -22,26 +22,57 @@
 //!    `sk-` keys of 20 characters or more, and AWS access key IDs (`AKIA`
 //!    or `ASIA` and 16 upper-case letters or digits) are masked whole, alone
 //!    or as a value after `=`.
+//! 5. **MySQL's glued password.** When the program is one of MySQL's or
+//!    MariaDB's clients ([`MYSQL_CLIENTS`], by the first argument's file
+//!    name), `-p<password>` keeps `-p` and masks the rest. A bare `-p`,
+//!    which asks for the password, is left alone.
 //!
 //! A masked value reads [`MASK`]. Masking is one-way and errs towards
 //! hiding: an ordinary argument that happens to follow `--key` is masked
-//! too. Not covered: values glued to a short flag (`mysql -psecret`), which
-//! can't be told apart from other short flags.
+//! too. Not covered: values glued to another program's short flag, which
+//! can't be told apart from its other short flags.
 
 /// What a masked value reads.
 pub const MASK: &str = "***";
+
+/// MySQL's and MariaDB's clients, whose `-p` takes the password glued to
+/// it (`mysql -psecret`): lower case, without `.exe`.
+pub const MYSQL_CLIENTS: &[&str] = &[
+    "mariadb",
+    "mariadb-admin",
+    "mariadb-binlog",
+    "mariadb-check",
+    "mariadb-dump",
+    "mariadb-import",
+    "mariadb-show",
+    "mariadb-slap",
+    "mysql",
+    "mysqladmin",
+    "mysqlbinlog",
+    "mysqlcheck",
+    "mysqldump",
+    "mysqlimport",
+    "mysqlpump",
+    "mysqlshow",
+    "mysqlslap",
+];
 
 /// `args` with every secret-looking value replaced by [`MASK`].
 pub fn args(args: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(args.len());
     let mut mask_next = false;
-    for arg in args {
+    let mysql = args.first().is_some_and(|program| is_mysql_client(program));
+    for (i, arg) in args.iter().enumerate() {
         if mask_next {
             mask_next = false;
             if !arg.starts_with('-') {
                 out.push(MASK.to_owned());
                 continue;
             }
+        }
+        if mysql && i > 0 && arg.len() > 2 && arg.starts_with("-p") {
+            out.push(format!("-p{MASK}"));
+            continue;
         }
         let (masked, next) = one(arg);
         mask_next = next;
@@ -96,6 +127,13 @@ fn one(arg: &str) -> (String, bool) {
         return (MASK.to_owned(), false);
     }
     (mask_url_passwords(arg), false)
+}
+
+/// Whether `program`, a path or a name, is one of [`MYSQL_CLIENTS`].
+fn is_mysql_client(program: &str) -> bool {
+    let name = super::file_name(program).to_ascii_lowercase();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    MYSQL_CLIENTS.contains(&name)
 }
 
 const SECRET_PARTS: [&str; 10] = [

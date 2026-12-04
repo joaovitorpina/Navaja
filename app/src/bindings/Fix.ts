@@ -6,4 +6,4 @@ import type { Unit } from "./Unit";
  * The suggested way to free the port. It is only a suggestion: the kill
  * plan (#87) decides what may be signalled.
  */
-export type Fix = { "kind": "nothing" } | { "kind": "kill" } | { "kind": "kill_elevated", reason: Reason, } | { "kind": "stop_unit", unit: Unit, } | { "kind": "unavailable", reason: Reason, };
+export type Fix = { "kind": "nothing" } | { "kind": "kill" } | { "kind": "kill_elevated", reason: Reason, } | { "kind": "stop_unit", unit: Unit, } | { "kind": "stop_pm2_app" } | { "kind": "unavailable", reason: Reason, };

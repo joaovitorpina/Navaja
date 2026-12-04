@@ -29,7 +29,7 @@ Option 4.
 - `explain()` (`fix_for`, `heads_unit`) returns `StopUnit` only when the holder heads its unit and its parent doesn't run in the same unit (with the same scope), or the chain ends at the holder.
 - `Holder.unit` is unchanged: the holder's own unit, or its nearest ancestor's, so the why text still shows `systemd unit` for a holder deeper in a unit.
 
-A `systemd-run` unit whose program is the server, `systemd-resolved`, and a forking daemon whose master holds the socket keep `StopUnit`. The runner's controls and pm2's daemon there, captured again by S4.3a, get `Kill`.
+A `systemd-run` unit whose program is the server, `systemd-resolved`, and a forking daemon whose master holds the socket keep `StopUnit`. The runner's controls there, captured again by S4.3a, get `Kill`. pm2's daemon there no longer heads the unit either, and since the picks review (2026-12-03) it gets `StopPm2App` whatever its unit, because killing it stops every pm2 app.
 
 ## Consequences
 

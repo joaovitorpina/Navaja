@@ -269,6 +269,16 @@ fn a_unit_the_holder_heads_becomes_the_fix() {
 }
 
 #[test]
+fn pm2s_daemon_gets_pm2_stop_even_when_it_heads_a_unit() {
+    // `pm2 startup` runs the daemon as a unit's first process; stopping the
+    // unit would stop every pm2 app, as killing the daemon would.
+    let mut f = nodemon_tree();
+    f.processes[0].cmdline = Field::Value(strings(&["PM2 v7.1.2: God Daemon (/home/dev/.pm2)"]));
+    f.findings.push(unit_finding(300, "pm2-dev.service"));
+    assert_eq!(explain(&f).fix, Fix::StopPm2App);
+}
+
+#[test]
 fn a_holder_whose_parent_runs_in_another_unit_still_heads_its_own() {
     let mut f = nodemon_tree();
     f.findings.push(unit_finding(300, "dev.service"));
@@ -495,4 +505,34 @@ fn token_shapes_are_masked() {
     for shape in shapes {
         assert_eq!(mask::args(std::slice::from_ref(&shape)), [MASK], "{shape}");
     }
+}
+
+#[test]
+fn a_password_glued_to_mysqls_p_is_masked() {
+    assert_eq!(
+        mask::args(&strings(&["mysql", "-uroot", "-psecret", "-P", "3306"])),
+        strings(&["mysql", "-uroot", "-p***", "-P", "3306"])
+    );
+    assert_eq!(
+        mask::args(&strings(&[
+            r"C:\Program Files\MariaDB 11\bin\MariaDB-Dump.exe",
+            "-pp4ss",
+            "db"
+        ])),
+        strings(&[
+            r"C:\Program Files\MariaDB 11\bin\MariaDB-Dump.exe",
+            "-p***",
+            "db"
+        ])
+    );
+}
+
+#[test]
+fn a_bare_p_and_other_programs_p_flags_are_left_alone() {
+    let prompt = strings(&["/usr/bin/mysql", "-u", "root", "-p", "app"]);
+    assert_eq!(mask::args(&prompt), prompt);
+    let other = strings(&["ssh", "-p2222", "host"]);
+    assert_eq!(mask::args(&other), other);
+    let server = strings(&["mysqld", "-psomething"]);
+    assert_eq!(mask::args(&server), server);
 }

@@ -7,8 +7,8 @@ import type { SupervisorKind } from "./SupervisorKind";
  */
 export type Supervisor = { pid: number, name: Field<string>, kind: SupervisorKind, 
 /**
- * The supervisor is R: it holds the socket itself (uvicorn's reloader,
- * pm2's daemon in cluster mode), so the plan kills it and everything it
- * runs; for pm2 that is every app it manages, each listed as a target.
+ * The supervisor is R: it holds the socket itself. uvicorn's reloader
+ * is killed with its worker; pm2's daemon in cluster mode refuses the
+ * plan ([`Refusal::Pm2Daemon`]), since it runs every pm2 app.
  */
 holds: boolean, };

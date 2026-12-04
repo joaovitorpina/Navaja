@@ -1,0 +1,133 @@
+name: Platform report
+description: Tell us how Navaja behaves on your OS, chip or desktop, whether it works or not.
+title: "Platform report: "
+labels: ["needs platform report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Navaja on your machine. We can't own every OS, chip and desktop, so reports like yours are how platform bugs get found and fixed.
+
+        A report that something **works** helps too. Please don't paste tokens, passwords or other secrets anywhere below. For a security problem, use [private reporting](https://github.com/joaovitorpina/Navaja/security/advisories/new) instead of this form.
+
+  - type: input
+    id: about
+    attributes:
+      label: Related issue or check
+      description: If you're answering an issue or a manual check, give its number.
+      placeholder: "#80"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - It works as expected
+        - It partly works
+        - It doesn't work
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      description: For example Windows 11 24H2, macOS 15.5, Ubuntu 24.04, Fedora 43.
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: CPU architecture
+      description: |
+        On Windows: Settings > System > About. On macOS: Apple menu > About This Mac. On Linux: run `uname -m`.
+      options:
+        - x86_64 (Intel or AMD)
+        - arm64 (Apple silicon, Snapdragon or another ARM chip)
+        - arm64 Mac, with Navaja set to "Open using Rosetta"
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: display-server
+    attributes:
+      label: Display server (Linux only)
+      description: Run `echo $XDG_SESSION_TYPE` to check.
+      options:
+        - Wayland
+        - X11
+        - Not sure
+        - Not on Linux
+    validations:
+      required: false
+
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop environment and version (Linux only)
+      description: For example GNOME 46, KDE Plasma 6.2, Xfce 4.20, Hyprland. Run `echo $XDG_CURRENT_DESKTOP` if you're not sure.
+      placeholder: KDE Plasma 6.2
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Navaja version or commit
+      description: The version shown in About, or the commit you built from.
+      placeholder: 0.1.0, or a commit like 253fa43
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Built from source
+        - Windows installer (setup.exe)
+        - Windows portable zip
+        - Scoop
+        - winget
+        - macOS DMG
+        - Homebrew
+        - .deb
+        - .rpm
+        - AppImage
+        - Other (say below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you tried
+      description: The steps, so someone else can repeat them.
+      placeholder: |
+        1. Started `python3 -m http.server 8000`
+        2. Opened the port inspector and searched for 8000
+        3. Pressed Kill and confirmed
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what you expected
+      description: If it works, a short "worked as expected" is enough.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: |
+        Settings has a button that opens the logs folder. The logs are `logs/navaja.<date>.log` in `%APPDATA%\Navaja` on Windows, `~/Library/Application Support/Navaja` on macOS and `~/.config/navaja` on Linux. They hold only tool names, timings and error codes, never what you paste. Drag screenshots or files in here.
+    validations:
+      required: false

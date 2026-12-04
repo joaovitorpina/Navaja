@@ -278,7 +278,7 @@ echo "== pm2 (cluster mode)"
 env $(srv_env 47307 pm2-cluster) node "$PM2" start "$WORK/srv/server.js" --name s43-cluster -i 2 \
   >> "$WORK/log/pm2.log" 2>&1 || true
 if wait_ready tcp 47307 "$WORK/pid/pm2-cluster"; then
-  row pm2-cluster tcp 47307 "$(cat "$WORK/pid/pm2-cluster")" "$(cat "$PM2_HOME/pm2.pid")" supervisor kill - "pm2 $PM2_VERSION, cluster mode (-i 2)"
+  row pm2-cluster tcp 47307 "$(cat "$WORK/pid/pm2-cluster")" "$(cat "$PM2_HOME/pm2.pid")" supervisor stop_pm2_app - "pm2 $PM2_VERSION, cluster mode (-i 2)"
 else not_ready pm2-cluster; fi
 node "$PM2" kill >> "$WORK/log/pm2.log" 2>&1 || true
 unset PM2_HOME

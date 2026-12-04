@@ -163,6 +163,18 @@ fn a_user_unit_fix_uses_systemctl_user() {
 }
 
 #[test]
+fn pm2s_daemon_is_stopped_with_pm2_not_killed() {
+    let text = why_text(&explanation(holder(9, "node"), Fix::StopPm2App), "pd");
+    assert!(
+        text.ends_with(
+            "To free it:  pm2 stop <app> (pm2 ls lists the apps; killing pm2's daemon stops them all)\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("pd kill"), "{text}");
+}
+
+#[test]
 fn a_reused_pid_and_an_elevated_kill_read_plainly() {
     let mut h = holder(18244, "dotnet.exe");
     h.pid_reused = true;
