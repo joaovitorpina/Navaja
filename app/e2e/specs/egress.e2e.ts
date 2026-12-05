@@ -55,8 +55,8 @@ describe('offline guarantee', () => {
   beforeEach(goHome);
 
   it('blocks every way the page could reach the network', async () => {
-    const outcome = await browser.executeAsync(
-      (probes: typeof PROBES, popup: string, done: (outcome: Outcome) => void) => {
+    const outcome = await browser.execute(
+      async (probes: typeof PROBES, popup: string): Promise<Outcome> => {
         const violations: string[] = [];
         document.addEventListener('securitypolicyviolation', (event) => {
           try {
@@ -149,9 +149,11 @@ describe('offline guarantee', () => {
           return { webrtc: webrtcIn(window), frames, windowOpen, violations: [...violations] };
         };
 
-        run().then(done, (error: unknown) =>
-          done({ error: String(error), webrtc: '', frames: {}, windowOpen: '', violations }),
-        );
+        try {
+          return await run();
+        } catch (error) {
+          return { error: String(error), webrtc: '', frames: {}, windowOpen: '', violations };
+        }
       },
       PROBES,
       POPUP,
