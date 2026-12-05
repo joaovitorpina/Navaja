@@ -67,6 +67,3 @@ deny = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Test-only: the embedded WebDriver plugin, pinned to an upstream fix until it
-# is released (app/src-tauri/Cargo.toml, feature `e2e`).
-allow-git = ["https://github.com/webdriverio/desktop-mobile"]
